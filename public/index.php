@@ -179,7 +179,9 @@ echo '<form action="/" method="get">' . df_brand_link() . '&nbsp;&nbsp;'
    . '<input type="text" name="q" size="30" value="' . e($q) . '">&nbsp;'
    . '<input type="submit" value="Quack!"></form><hr>';
 
-if ($res === null) {
+// Anything but a 200 is DDG refusing us (a 202 rate-limit page, a 403/5xx),
+// not a results page with zero hits -- parsing it showed "No results found".
+if ($res === null || ($res['status'] ?? 200) !== 200) {
     echo '<p><b>Search is temporarily unavailable.</b> Please try again in a moment.</p>';
     echo page_foot();
     exit;
