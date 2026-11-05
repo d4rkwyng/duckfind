@@ -133,6 +133,8 @@ if (isset($_GET['gif'])) {
     // (see lib.php). A real browser's <img> request already carries the cookie
     // set by the HTML page's own gate below, so this round-trips invisibly.
     df_require_browser_proof();
+    // no-store, like a holey map below: a blank cached for an hour would keep
+    // this view empty in the browser long after the 60 s rate window clears
     if (!df_rate('map')) { img_blank(); }
     [$lat, $lon, $z] = map_clamp((float)($_GET['lat'] ?? 0), (float)($_GET['lon'] ?? 0), (int)($_GET['z'] ?? 4));
     $mode = df_img_mode($_GET['im'] ?? 'color');
@@ -222,9 +224,11 @@ if (isset($_GET['gif'])) {
     echo $gif; exit;
 }
 
+// Only served for a rate-limited tile request, which is transient: never cache it.
 function img_blank(): void {
     header('Content-Type: image/gif');
-    header('Cache-Control: public, max-age=3600');
+    header('Cache-Control: no-store');
+    header('Expires: 0');                    // HTTP/1.0 browsers ignore Cache-Control
     $im = imagecreate(1, 1);
     imagecolortransparent($im, imagecolorallocate($im, 255, 255, 255));
     imagegif($im);
