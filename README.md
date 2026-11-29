@@ -139,6 +139,12 @@ DuckFind fetches arbitrary user-supplied URLs, so it is hardened against
   dimensions can't exhaust memory.
 - Output is escaped/whitelisted (tag allow-list, attributes dropped, `javascript:`/
   `data:` URIs stripped), and the disk cache self-prunes so it can't grow unbounded.
+- Security headers are emitted by PHP (`lib.php`), so every PHP-generated response
+  carries them: `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and
+  no framing by other sites (`X-Frame-Options`, CSP `frame-ancestors`). Static files the
+  web server serves directly (GIFs, `robots.txt`) and errors the server generates itself
+  don't, which is fine for these headers. Deliberately no HSTS, HTTPS redirect or
+  `upgrade-insecure-requests`: plain HTTP must keep working for vintage browsers.
 
 ## Requirements
 

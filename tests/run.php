@@ -16,7 +16,13 @@ register_shutdown_function(function () use ($tmpCache) {
     @rmdir($tmpCache . '/rl'); @rmdir($tmpCache);
 });
 
-$pass = 0; $fail = 0;
+$pass = 0; $fail = 0; $skip = 0;
+// A check that could not run: printed as SKIP, counted apart from passes.
+function skip(string $name, string $why): void {
+    global $skip;
+    $skip++;
+    echo "SKIP: $name ($why)\n";
+}
 function check(string $name, $got, $want): void {
     global $pass, $fail;
     if ($got === $want) { $pass++; return; }
@@ -2914,6 +2920,114 @@ check('Referrer-Policy sent when lib.php loads (cached pages skip page_head)', (
     $at = strpos($l, "header('Referrer-Policy: no-referrer');");
     return $at !== false && $at < strpos($l, "define('DUCKFIND_NAME'");
 })(), true);
+// The shipped public/*.php pages, by name. Fallback scan list when git is
+// unavailable; a test below keeps it equal to `git ls-files public` so it can't drift.
+const DF_TEST_PUBLIC_PHP = ['about.php', 'ask.php', 'busy.php', 'calc.php', 'captcha.php', 'define.php', 'dl.php',
+    'ebook.php', 'error-403.php', 'error-404.php', 'error-429.php', 'error-500.php', 'error-502.php', 'error-504.php',
+    'fav.php', 'feeds.php', 'ftp.php', 'gopher.php', 'guestbook.php', 'hn.php', 'img.php', 'index.php', 'lib.php',
+    'map.php', 'news.php', 'opensearch.php', 'pdf.php', 'read.php', 'settings.php', 'sitemap.php', 'translate.php',
+    'watch.php', 'weather.php', 'wiby.php', 'wiki.php', 'ytsearch.php'];
+// `git ls-files -z public` as repo-relative paths, or null if git is missing or fails.
+function df_test_git_public(): ?array {
+    if (!function_exists('exec')) return null;
+    $out = []; $rc = 1;
+    @exec('git -C ' . escapeshellarg(realpath(__DIR__ . '/..')) . ' ls-files -z -- public 2>/dev/null', $out, $rc);
+    if ($rc !== 0 || !$out) return null;
+    return array_values(array_filter(explode("\0", implode("\n", $out)), 'strlen'));
+}
+// public/ sources to grep: git-tracked files only (CI checks the repo out), else the
+// explicit allowlist above (never a glob). Either way a local config.php/.env is
+// never read and symlinks are skipped.
+function df_test_public_sources(): array {
+    $repo = realpath(__DIR__ . '/..');
+    $rel = df_test_git_public() ?? array_map(fn ($b) => 'public/' . $b, DF_TEST_PUBLIC_PHP);
+    $fs = [];
+    foreach ($rel as $r) {
+        $b = basename($r);
+        if ($b === 'config.php' || strpos($b, '.env') === 0) continue;
+        $p = $repo . '/' . $r;
+        if (!is_link($p) && is_file($p)) $fs[] = $p;
+    }
+    return $fs;
+}
+check('security headers sent when lib.php loads; nothing forces HTTPS (plain HTTP for vintage browsers)', (function () {
+    $l = (string)file_get_contents(__DIR__ . '/../public/lib.php');
+    $at = strpos($l, "if (PHP_SAPI !== 'cli' && !headers_sent()) {");
+    $end = strpos($l, "define('DUCKFIND_NAME'");
+    if ($at === false || $end === false || $at > $end) return false;
+    $blk = substr($l, $at, $end - $at);
+    foreach (["header('Referrer-Policy: no-referrer');", "header('X-Content-Type-Options: nosniff');",
+              "header('X-Frame-Options: SAMEORIGIN');", "header(\"Content-Security-Policy: frame-ancestors 'self'\");"] as $h)
+        if (strpos($blk, $h) === false) return false;
+    // grep-style, comments included, over git-tracked public/ files only: a local
+    // public/config.php (or .env) is never opened, nor is anything symlinked in.
+    foreach (df_test_public_sources() as $f)
+        if (preg_match('/Strict-Transport-Security|upgrade-insecure-requests/i', (string)file_get_contents($f))) return false;
+    return true;
+})(), true);
+check('security header scan: tracked public files only, never config.php/.env/symlinks', (function () {
+    $fs = df_test_public_sources();
+    $names = array_map('basename', $fs);
+    return [count($fs) > 20, in_array('lib.php', $names, true), in_array('config.php', $names, true),
+            (bool)preg_grep('/^\.env/', $names), (bool)array_filter($fs, 'is_link')];
+})(), [true, true, false, false, false]);
+check('security header scan: fallback list is explicit names, no config.php/.env', [
+    count(DF_TEST_PUBLIC_PHP) === count(array_unique(DF_TEST_PUBLIC_PHP)),
+    (bool)preg_grep('/[*?\[\/]|^config\.php$|^\.env/', DF_TEST_PUBLIC_PHP)], [true, false]);
+(function () {
+    $git = df_test_git_public();
+    if ($git === null) { skip('security header scan: fallback list matches git ls-files public', 'git unavailable'); return; }
+    $tracked = array_values(array_map(fn ($r) => substr($r, 7), preg_grep('#^public/[^/]+\.php$#', $git)));
+    $list = DF_TEST_PUBLIC_PHP;
+    sort($tracked); sort($list);
+    check('security header scan: fallback list matches git ls-files public (update DF_TEST_PUBLIC_PHP)', $list, $tracked);
+})();
+// Headers as actually emitted over plain HTTP: php -S on a random localhost port,
+// against a throwaway copy of lib.php + error-404.php with a generated config, so
+// no local config.php is ever loaded. SKIPped if the server can't start; once a
+// connection is accepted, an empty or incomplete response FAILs.
+(function () {
+    $want = ['Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosniff', 'X-Frame-Options: SAMEORIGIN',
+             "Content-Security-Policy: frame-ancestors 'self'"];
+    $name = 'lib.php headers over plain HTTP (php -S, error-404.php)';
+    $root = sys_get_temp_dir() . '/duckfind-hdr-' . getmypid() . '-' . bin2hex(random_bytes(4));
+    $clean = function () use ($root) {
+        foreach ([$root . '/public/lib.php', $root . '/public/error-404.php', $root . '/config.example.php'] as $f) @unlink($f);
+        @rmdir($root . '/cache'); @rmdir($root . '/public'); @rmdir($root);
+    };
+    if (!function_exists('proc_open') || !@mkdir($root . '/public', 0700, true)) { skip($name, 'no proc_open or temp dir'); return; }
+    copy(__DIR__ . '/../public/lib.php', $root . '/public/lib.php');
+    copy(__DIR__ . '/../public/error-404.php', $root . '/public/error-404.php');
+    file_put_contents($root . '/config.example.php', '<?php return ' . var_export(['cache_dir' => $root . '/cache'], true) . ';');
+    $got = null; $accepted = false;
+    for ($try = 0; $try < 3 && !$accepted; $try++) {
+        $port = random_int(20000, 60000);
+        $srv = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $root . '/public'],
+                         [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $sp);
+        if (!is_resource($srv)) break;
+        for ($i = 0; $i < 40 && !$accepted; $i++) {
+            usleep(50000);
+            $c = @fsockopen('127.0.0.1', $port, $en, $es, 0.5);
+            if (!$c) { if (!proc_get_status($srv)['running']) break; continue; }
+            $accepted = true;
+            stream_set_timeout($c, 5);
+            fwrite($c, "GET /error-404.php HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n");
+            $raw = (string)stream_get_contents($c); fclose($c);
+            $end = strpos($raw, "\r\n\r\n");
+            $got = $end === false ? '' : substr($raw, 0, $end);
+        }
+        proc_terminate($srv); proc_close($srv);
+    }
+    $clean();
+    if (!$accepted) { skip($name, 'server did not start'); return; }
+    if ($got === '') { check($name . ': complete response once connected', $got, '(status line + headers + blank line)'); return; }
+    $hdrs = array_map('trim', explode("\n", $got));
+    check($name, [(bool)preg_match('#^HTTP/1\.[01] 404#', $hdrs[0]),
+                  array_values(array_intersect($want, $hdrs)),
+                  (bool)preg_grep('/^(Strict-Transport-Security|Location):/i', $hdrs),
+                  stripos($got, 'upgrade-insecure-requests') !== false],
+          [true, $want, false, false]);
+})();
 check('news cache key: wide keeps its key shape, narrow/hand get their own', [
     df_news_page_key('1', 'color', false, 'n') === df_news_page_key('1', 'color', false, 'n', 'wide'),
     df_news_page_key('1', 'color', false, 'n', 'hand') !== df_news_page_key('1', 'color', false, 'n')], [true, true]);
@@ -3338,5 +3452,5 @@ check('news.php: stale page served before the detach, rebuild after it, unhealth
     check('run.php: no check() after the summary', preg_match('/\\bcheck\\s*\\(/', $tail), 0);
 })();
 
-echo "$pass passed, $fail failed\n";
+echo "$pass passed, $fail failed, $skip skipped\n";
 exit($fail === 0 ? 0 : 1);
