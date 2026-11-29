@@ -2914,6 +2914,24 @@ check('Referrer-Policy sent when lib.php loads (cached pages skip page_head)', (
     $at = strpos($l, "header('Referrer-Policy: no-referrer');");
     return $at !== false && $at < strpos($l, "define('DUCKFIND_NAME'");
 })(), true);
+// public/ sources to grep: git-tracked files only (CI checks the repo out), so a
+// local config.php/.env is never read; symlinks skipped. No git: the *.php pages,
+// config.php excluded.
+function df_test_public_sources(): array {
+    $repo = realpath(__DIR__ . '/..');
+    $out = []; $rc = 1;
+    if (function_exists('exec')) @exec('git -C ' . escapeshellarg($repo) . ' ls-files -z -- public 2>/dev/null', $out, $rc);
+    $rel = ($rc === 0 && $out) ? array_filter(explode("\0", implode("\n", $out)), 'strlen')
+         : array_map(fn ($p) => 'public/' . basename($p), glob($repo . '/public/*.php') ?: []);
+    $fs = [];
+    foreach ($rel as $r) {
+        $b = basename($r);
+        if ($b === 'config.php' || strpos($b, '.env') === 0) continue;
+        $p = $repo . '/' . $r;
+        if (!is_link($p) && is_file($p)) $fs[] = $p;
+    }
+    return $fs;
+}
 check('security headers sent when lib.php loads; nothing forces HTTPS (plain HTTP for vintage browsers)', (function () {
     $l = (string)file_get_contents(__DIR__ . '/../public/lib.php');
     $at = strpos($l, "if (PHP_SAPI !== 'cli' && !headers_sent()) {");
@@ -2923,12 +2941,60 @@ check('security headers sent when lib.php loads; nothing forces HTTPS (plain HTT
     foreach (["header('Referrer-Policy: no-referrer');", "header('X-Content-Type-Options: nosniff');",
               "header('X-Frame-Options: SAMEORIGIN');", "header(\"Content-Security-Policy: frame-ancestors 'self'\");"] as $h)
         if (strpos($blk, $h) === false) return false;
-    // grep-style: not in any file under public/, comments included
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../public', FilesystemIterator::SKIP_DOTS));
-    foreach ($it as $f)
-        if ($f->isFile() && preg_match('/Strict-Transport-Security|upgrade-insecure-requests/i', (string)file_get_contents($f->getPathname()))) return false;
+    // grep-style, comments included, over git-tracked public/ files only: a local
+    // public/config.php (or .env) is never opened, nor is anything symlinked in.
+    foreach (df_test_public_sources() as $f)
+        if (preg_match('/Strict-Transport-Security|upgrade-insecure-requests/i', (string)file_get_contents($f))) return false;
     return true;
 })(), true);
+check('security header scan: tracked public files only, never config.php/.env/symlinks', (function () {
+    $fs = df_test_public_sources();
+    $names = array_map('basename', $fs);
+    return [count($fs) > 20, in_array('lib.php', $names, true), in_array('config.php', $names, true),
+            (bool)preg_grep('/^\.env/', $names), (bool)array_filter($fs, 'is_link')];
+})(), [true, true, false, false, false]);
+// Headers as actually emitted over plain HTTP: php -S on a random localhost port,
+// against a throwaway copy of lib.php + error-404.php with a generated config, so
+// no local config.php is ever loaded. Skipped (counted as passing) if it can't start.
+(function () {
+    $want = ['Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosniff', 'X-Frame-Options: SAMEORIGIN',
+             "Content-Security-Policy: frame-ancestors 'self'"];
+    $name = 'lib.php headers over plain HTTP (php -S, error-404.php)';
+    $root = sys_get_temp_dir() . '/duckfind-hdr-' . getmypid() . '-' . bin2hex(random_bytes(4));
+    $clean = function () use ($root) {
+        foreach ([$root . '/public/lib.php', $root . '/public/error-404.php', $root . '/config.example.php'] as $f) @unlink($f);
+        @rmdir($root . '/cache'); @rmdir($root . '/public'); @rmdir($root);
+    };
+    if (!function_exists('proc_open') || !@mkdir($root . '/public', 0700, true)) { check($name . ' [skipped]', true, true); return; }
+    copy(__DIR__ . '/../public/lib.php', $root . '/public/lib.php');
+    copy(__DIR__ . '/../public/error-404.php', $root . '/public/error-404.php');
+    file_put_contents($root . '/config.example.php', '<?php return ' . var_export(['cache_dir' => $root . '/cache'], true) . ';');
+    $got = null;
+    for ($try = 0; $try < 3 && $got === null; $try++) {
+        $port = random_int(20000, 60000);
+        $srv = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $root . '/public'],
+                         [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $sp);
+        if (!is_resource($srv)) break;
+        for ($i = 0; $i < 40 && $got === null; $i++) {
+            usleep(50000);
+            $c = @fsockopen('127.0.0.1', $port, $en, $es, 0.5);
+            if (!$c) { if (!proc_get_status($srv)['running']) break; continue; }
+            stream_set_timeout($c, 5);
+            fwrite($c, "GET /error-404.php HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n");
+            $raw = (string)stream_get_contents($c); fclose($c);
+            $got = substr($raw, 0, (int)strpos($raw, "\r\n\r\n"));
+        }
+        proc_terminate($srv); proc_close($srv);
+    }
+    $clean();
+    if ($got === null || $got === '') { check($name . ' [skipped: server did not start]', true, true); return; }
+    $hdrs = array_map('trim', explode("\n", $got));
+    check($name, [(bool)preg_match('#^HTTP/1\.[01] 404#', $hdrs[0]),
+                  array_values(array_intersect($want, $hdrs)),
+                  (bool)preg_grep('/^(Strict-Transport-Security|Location):/i', $hdrs),
+                  stripos($got, 'upgrade-insecure-requests') !== false],
+          [true, $want, false, false]);
+})();
 check('news cache key: wide keeps its key shape, narrow/hand get their own', [
     df_news_page_key('1', 'color', false, 'n') === df_news_page_key('1', 'color', false, 'n', 'wide'),
     df_news_page_key('1', 'color', false, 'n', 'hand') !== df_news_page_key('1', 'color', false, 'n')], [true, true]);

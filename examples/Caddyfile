@@ -6,10 +6,14 @@
 # plain HTTP (vintage browsers can't do modern TLS) as well as HTTPS.
 #
 # Security response headers (Referrer-Policy, X-Content-Type-Options,
-# X-Frame-Options, CSP frame-ancestors) are sent by public/lib.php, so no
-# "header" directive is needed here. Do NOT add Strict-Transport-Security, an
-# HTTPS redirect, or upgrade-insecure-requests: they would lock out the
-# plain-HTTP vintage browsers this site exists for.
+# X-Frame-Options, CSP frame-ancestors) are emitted by PHP, in public/lib.php,
+# so every PHP-generated response carries them (pages, cached pages, redirects,
+# images, downloads). Static files file_server serves directly (the GIFs,
+# robots.txt) and errors Caddy generates itself do not; that is fine for these
+# headers, since a GIF or plain text has nothing to frame or sniff. Do NOT add
+# Strict-Transport-Security, an HTTPS redirect, or upgrade-insecure-requests,
+# here or in PHP: they would lock out the plain-HTTP vintage browsers this site
+# exists for.
 
 # Global options: tighter connection timeouts than Caddy's defaults (idle 5m,
 # read_header 1m, read_body unlimited), so a flood of idle or slow-drip
