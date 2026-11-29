@@ -4,6 +4,12 @@
 #
 # Both the http:// and bare labels are listed so DuckFind is reachable over
 # plain HTTP (vintage browsers can't do modern TLS) as well as HTTPS.
+#
+# Security response headers (Referrer-Policy, X-Content-Type-Options,
+# X-Frame-Options, CSP frame-ancestors) are sent by public/lib.php, so no
+# "header" directive is needed here. Do NOT add Strict-Transport-Security, an
+# HTTPS redirect, or upgrade-insecure-requests: they would lock out the
+# plain-HTTP vintage browsers this site exists for.
 
 # Global options: tighter connection timeouts than Caddy's defaults (idle 5m,
 # read_header 1m, read_body unlimited), so a flood of idle or slow-drip

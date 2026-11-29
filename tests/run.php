@@ -2914,6 +2914,21 @@ check('Referrer-Policy sent when lib.php loads (cached pages skip page_head)', (
     $at = strpos($l, "header('Referrer-Policy: no-referrer');");
     return $at !== false && $at < strpos($l, "define('DUCKFIND_NAME'");
 })(), true);
+check('security headers sent when lib.php loads; nothing forces HTTPS (plain HTTP for vintage browsers)', (function () {
+    $l = (string)file_get_contents(__DIR__ . '/../public/lib.php');
+    $at = strpos($l, "if (PHP_SAPI !== 'cli' && !headers_sent()) {");
+    $end = strpos($l, "define('DUCKFIND_NAME'");
+    if ($at === false || $end === false || $at > $end) return false;
+    $blk = substr($l, $at, $end - $at);
+    foreach (["header('Referrer-Policy: no-referrer');", "header('X-Content-Type-Options: nosniff');",
+              "header('X-Frame-Options: SAMEORIGIN');", "header(\"Content-Security-Policy: frame-ancestors 'self'\");"] as $h)
+        if (strpos($blk, $h) === false) return false;
+    // grep-style: not in any file under public/, comments included
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../public', FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f)
+        if ($f->isFile() && preg_match('/Strict-Transport-Security|upgrade-insecure-requests/i', (string)file_get_contents($f->getPathname()))) return false;
+    return true;
+})(), true);
 check('news cache key: wide keeps its key shape, narrow/hand get their own', [
     df_news_page_key('1', 'color', false, 'n') === df_news_page_key('1', 'color', false, 'n', 'wide'),
     df_news_page_key('1', 'color', false, 'n', 'hand') !== df_news_page_key('1', 'color', false, 'n')], [true, true]);

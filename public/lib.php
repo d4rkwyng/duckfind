@@ -16,7 +16,19 @@ function df_cfg(string $key, $default = null) {
 // No Referer from any duckfind response, cached pages included (they skip
 // page_head): every page that links out goes through here first (HK-47,
 // 2026-11-12). page_head also emits the <meta name="referrer"> equivalent.
-if (PHP_SAPI !== 'cli' && !headers_sent()) header('Referrer-Policy: no-referrer');
+// Plus a few safe hardening headers (Homelab security sweep, 2026-11-29):
+// nosniff (dl.php/ftp.php/read.php re-send it, header() replaces, no dupes),
+// and no framing by other sites -- X-Frame-Options for older browsers, CSP
+// frame-ancestors for current ones; nothing frames duckfind but itself.
+// Deliberately NOT here or anywhere: HSTS, an HTTPS redirect, or the CSP
+// upgrade-insecure directive -- duckfind must keep working over
+// plain HTTP for vintage browsers. Old browsers ignore unknown headers.
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('Referrer-Policy: no-referrer');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header("Content-Security-Policy: frame-ancestors 'self'");
+}
 
 define('DUCKFIND_NAME',    (string)df_cfg('name', 'DuckFind'));
 define('DUCKFIND_UA',      (string)df_cfg('user_agent', 'Mozilla/5.0 (compatible; DuckFind/1.0)'));
