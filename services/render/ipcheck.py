@@ -8,7 +8,7 @@ through).
 
 This is the in-browser first layer. It has a DNS-rebinding race (Chromium
 resolves again after this check), so the guarantee is the kernel layer on
-kamino: nftables `meta skuid render ... drop` for the same ranges.
+kamino: nftables `meta skuid dfrender ... drop` for the same ranges.
 """
 import ipaddress
 from urllib.parse import urlsplit
