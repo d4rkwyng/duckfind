@@ -17,10 +17,12 @@ It runs on **kamino** (VMID 1005, VLAN 30), next to `transcoder.service`. bespin
 | Status | Body | Meaning |
 |---|---|---|
 | 200 | `{"status":"ok","final_url":"...","html":"...","truncated":false,"ms":2310}` | rendered |
-| 400 | `{"status":"blocked","reason":"scheme"\|"port"\|"address"\|"resolve"}` | refused by the address policy (the initial URL, a redirect hop, or a script navigation) |
+| 400 | `{"status":"blocked","reason":"scheme"\|"port"\|"address"\|"resolve"\|"sinkholed"}` | refused by the address policy (the initial URL, a redirect hop, or a script navigation); `sinkholed` means every resolved address was unspecified (`0.0.0.0` / `::`, kamino's DNS filter) |
 | 400 | `{"status":"bad_request"}` | not JSON, or no `url`, or an unknown `ua` |
 | 403 | `{"status":"forbidden"}` | bad or missing secret |
 | 502 | `{"status":"fetch_failed"}` | the page did not load |
+| 502 | `{"status":"unstable"}` | still navigating when the time budget ran out, so no DOM was taken |
+| 502 | `{"status":"render_error"}` | any other browser-side (Playwright) failure |
 | 503 + `Retry-After: 5` | `{"status":"busy"}` | one render running and one waiting |
 | 504 | `{"status":"timeout"}` | past the 12 s hard limit (the browser is restarted) |
 
