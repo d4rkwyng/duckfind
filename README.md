@@ -82,10 +82,10 @@ only backend without a key); DuckFind is not affiliated with Brave, DuckDuckGo o
   email, no recovery, nothing to log. Same code on any machine = same feeds.
 - **Bang shortcuts** — `!ai question` (AI answer, if enabled), `!w term` (Wikipedia),
   `!wb url [year]` (Wayback), `!r url` (read), `!pdf url`, `!dl url` (download),
-  `!hn` (Hacker News), `!weather place` (5-day forecast via Open-Meteo), `!map place`,
+  `!hn` (Hacker News), `!weather place` (5-day forecast via Open-Meteo, with the US National Weather Service as a fallback for US places), `!map place`,
   `!dir a to b` (directions), `!gopher host`, `!ftp host/path/` (anonymous FTP),
   `!ebook title` (Project Gutenberg), `!wiby term` / `!surprise` (classic web),
-  `!translate text to lang`, `!calc` / `!convert`, `!define word`, `!news`, `!feeds`,
+  `!translate text to lang`, `!calc` / `!convert`, `!define word`, `!news`, `!feeds`, `!help` (shortcut list),
   and, where enabled, `!watch youtube-url` / `!ytsearch term` (video, see Requirements).
   Unknown bangs degrade to a search.
 - **AI answers** *(optional, off by default)* — `!ai <question>` answers with Claude,
@@ -94,8 +94,9 @@ only backend without a key); DuckFind is not affiliated with Brave, DuckDuckGo o
   site-wide daily cap, so the bill can't run away — max spend/day ≈ `ai_daily_cap` ×
   ~$0.0025 (Haiku). Calls go out with a plain `curl` POST — no new dependency.
 - **Persistent settings** — a cookie-backed settings page: default to text-only,
-  grayscale/dithered images, a **larger text size** (for 800×600 and small screens),
-  or a **dark theme** site-wide (e.g. a 1-bit compact Mac). All plain HTML `<font>`
+  grayscale/dithered/ASCII-art images, a **larger text size** (for 800×600 and small screens),
+  a **screen width** (640 px or wider, 512 px for the Mac Plus/SE/Classic, or handheld;
+  guessed from the browser when unset), or a **dark theme** site-wide (e.g. a 1-bit compact Mac). All plain HTML `<font>`
   and `<body>` colour attributes, so it works on the oldest browsers.
 - **Charset handling** — non-UTF-8 pages (Shift-JIS, windows-1251, …) are detected and
   converted; typographic characters are transliterated to ASCII for pre-Unicode browsers.
