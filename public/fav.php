@@ -1,6 +1,6 @@
 <?php
 // DuckFind favicon proxy (added 2026-11-12): a source's site icon as a small GIF
-// for the news river (df_river). Since 2026-11-12 (Derek) it is the placeholder
+// for the news river (df_river). Since 2026-11-12 it is the placeholder
 // in the river's picture column for headlines whose feed has no image, so the
 // column is never an empty gap. s=32 (default; 16 also allowed). When a site
 // has no usable icon, the placeholder is DuckFind's own duck, not a blank.

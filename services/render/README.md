@@ -81,7 +81,7 @@ systemctl daemon-reload && systemctl enable --now duckfind-render
 
 Next:
 - Add the nftables rule for user `dfrender` (above) and make it persistent.
-- Route `relay.duckfind.com/render` to `192.168.30.102:8091` in the Cloudflare tunnel config. That is a Cloudflare change, so it needs Derek's OK.
+- Route `relay.duckfind.com/render` to `192.168.30.102:8091` in the Cloudflare tunnel config. That is a Cloudflare change, so it needs the maintainer's OK.
 - On bespin, set `render_url` in duckfind's `config.php` to `https://relay.duckfind.com`.
 
 ## Tests

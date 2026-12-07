@@ -110,7 +110,7 @@ if (trim((string)df_cfg('ai_api_key', '')) !== '') {
        . 'else -- to Anthropic to generate the answer.</p>';
 }
 if (df_render_enabled()) {
-    // Derek's approved wording (2026-11-12, via HK-47, msg 1570486134503505932)
+    // Approved wording (2026-11-12)
     echo '<p>Pages that need JavaScript may be rendered by ' . DUCKFIND_NAME . '&#39;s own '
        . 'server-side browser. The page address passes through Cloudflare on the way.</p>';
 }

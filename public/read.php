@@ -51,7 +51,7 @@ if (!preg_match('#^https?://#i', $url)) {
 df_require_browser_proof();
 
 // render=1: the visitor asked, from a "blocked" page, to load this page through
-// DuckFind's renderer (Derek 2026-11-12). The renderer fetches from a home
+// DuckFind's renderer (2026-11-12). The renderer fetches from a home
 // connection, so this needs the signed link duckfind itself put on that page
 // (t=, df_readtok) -- an unsigned or forged render=1 is an ordinary read.
 // Live pages only; its own small hourly cap (render_ask_hourly_cap) on top of
@@ -1134,7 +1134,7 @@ function class_hint(DOMElement $el): int {
 
 // Serialize a DOM subtree to a whitelist of tags; links go back through the
 // reader, images through the downscaling GIF proxy.
-// xkcd (2026-11-12, Derek: "doesn't look good with reader"): the comic page is
+// xkcd (2026-11-12, user report: "doesn't look good with reader"): the comic page is
 // mostly navigation and the joke lives in the image's hover title. xkcd's own
 // JSON (https://xkcd.com/<n>/info.0.json; /info.0.json for the latest) has the
 // title, image, hover text and date, so build a small clean page from it and let
@@ -1168,7 +1168,7 @@ function rd_xkcd_page(string $url): ?array {
     return ['status' => 200, 'ctype' => 'text/html; charset=utf-8', 'body' => $body, 'url' => $url];
 }
 
-// --- site adapters (2026-11-12, top-sites survey; Derek's go) ---------------
+// --- site adapters (2026-11-12, top-sites survey; approved) ---------------
 // Each adapter returns an http_get-shaped array holding a small clean HTML page
 // built from the site's own API, or null (not its URL shape, or the API failed:
 // the page is then read as usual). The normal extractor and settings render it.
@@ -1490,8 +1490,7 @@ function rd_walled_block(string $url, string $note = ''): void {
     exit;
 }
 
-// "Load it through the renderer" link for a page we couldn't read (Derek
-// 2026-11-12): only when the renderer is on, for live pages, and not on a page
+// "Load it through the renderer" link for a page we couldn't read (2026-11-12): only when the renderer is on, for live pages, and not on a page
 // that already came from such a request. Signed like any reader link, so it
 // doesn't hit the unsigned-read captcha.
 function rd_render_offer(string $url): string {

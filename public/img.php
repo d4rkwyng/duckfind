@@ -22,7 +22,7 @@ else { $presets = [88, 160, 240, 320, 480, 600, 800];
        usort($presets, fn($a, $b) => abs($a - $w) <=> abs($b - $w)); $w = $presets[0]; }
 $year = preg_replace('/\D/', '', df_str($_GET['year'] ?? ''));
 // c=1 (news thumbnails): centre-crop to a fixed 4:3 box, $w wide, so every row
-// lines up whatever the source's shape (Derek 2026-11-12)
+// lines up whatever the source's shape (2026-11-12)
 $crop = ($_GET['c'] ?? '') === '1';
 
 // not a fetchable URL: blank, but no negative-cache write (nothing was fetched,
@@ -152,7 +152,7 @@ function img_fail(): void {
 function img_blank(int $secs = 900): void {
     // ph=<source name> (news thumbnails): a grey tile with the source's name
     // instead of an invisible pixel, so a story whose picture failed still
-    // has a placeholder (Derek 2026-11-12)
+    // has a placeholder (2026-11-12)
     if (isset($_GET['ph']) && ($ph = img_placeholder(df_ph_label(df_str($_GET['ph'])), $secs > 0 ? img_tile_icon() : null)) !== null) {
         header('Content-Type: image/gif');
         if ($secs > 0) img_cache_headers($secs);
@@ -187,10 +187,10 @@ function img_tile_icon(): ?string {
 
 // An 88x66 tile: the site's icon (when there is one) above its name, else the
 // name alone, centred in GD's built-in font and wrapped on spaces.
-// Quiet on purpose (2026-11-14, Derek: the tiles weighed as much as photos):
+// Quiet on purpose (2026-11-14, user report: the tiles weighed as much as photos):
 // a pale fill just off the page background, a small 20px icon faded halfway
 // into it and the name in a light grey, so it reads as an empty slot. The box
-// stays 88x66 (Derek 2026-11-12: every row's picture the same size). Black and
+// stays 88x66 (2026-11-12: every row's picture the same size). Black and
 // white has no pale grey: a white tile with a dotted outline instead.
 function img_placeholder(string $label, ?string $icon = null): ?string {
     $tw = 88; $th = 66; $is = 20;

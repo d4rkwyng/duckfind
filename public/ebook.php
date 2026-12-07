@@ -78,8 +78,8 @@ exit;
 // live testing (2026-10-07/08) found its search/lookup endpoints fail in an
 // unpredictable, all-or-nothing way -- a request either comes back fast
 // (well under a second) or hangs for the full timeout with nothing, never
-// "slow but working". A single retry wasn't enough odds (Derek hit two
-// failures in a row live); several quick attempts with a short per-try
+// "slow but working". A single retry wasn't enough odds (two
+// failures in a row were seen live); several quick attempts with a short per-try
 // timeout catches far more of the fast-success windows than one or two
 // attempts at the default (12s) timeout, for a similar worst-case total wait.
 function gutendex_get(string $url): ?array {
