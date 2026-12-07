@@ -2482,7 +2482,7 @@ check('img ph=: a failed news thumbnail is an 88x66 name tile, not a 1px blank',
     $phGif('["url" => "not-a-url", "ph" => "The Verge"]'), $phGif('["url" => "not-a-url", "ph" => ""]'),
     $phGif('["url" => "not-a-url"]')], ['88x66', '88x66', '1x1']);
 check('ph label: ASCII only, collapsed, capped, never empty', [df_ph_label("  Le\tMonde\xc3\xa9 "), df_ph_label(''), strlen(df_ph_label(str_repeat('x', 40)))], ['Le Monde', '-', 24]);
-// the tile shows the source site's icon above the name (Derek 2026-11-12)
+// the tile shows the source site's icon above the name (2026-11-12)
 $riIt = [['title' => 'T', 'link' => 'https://www.npr.org/x', 'ts' => 1, 'src' => 'NPR', 'img' => 'https://e.example/a.jpg']];
 check('river: thumbnail carries the signed host for the tile icon',
     strpos(df_river($riIt), '&amp;c=1&amp;ph=NPR&amp;fh=www.npr.org&amp;ft=' . df_fav_token('www.npr.org') . '"') !== false, true);
@@ -2845,7 +2845,7 @@ check('boilerplate: author-name buttons after a follow line dropped', [strpos($b
 $bpF2 = $rqText(rq_extract($bpFollow('<p>Jane Doe and the city council</p>'))[1]);
 check('boilerplate: text after a follow line that is not just author names stays', strpos($bpF2, 'Jane Doe and the city council') !== false, true);
 
-// --- "load it through the renderer" on dead-end reader pages (Derek 2026-11-12) ---
+// --- "load it through the renderer" on dead-end reader pages (2026-11-12) ---
 $rrTag = getmypid() . '-' . mt_rand();
 $rrLog = $GLOBALS['tmpCache'] . '/rr-render-' . $rrTag . '.log';
 $rrArt = '<html><head><title>Rendered story</title></head><body><article><h1>Rendered story</h1><p>'
@@ -3287,7 +3287,7 @@ check('about: Kagi privacy line and outside-services entry only with a key', [
     strpos(about_html([]), 'GitHub for their pages, and the Internet Archive') !== false], [true, true, true, true, true]);
 @unlink($kgLog);
 
-// --- News layout pass (2026-11-14, Derek: "cluttered") -------------------------
+// --- News layout pass (2026-11-14, user report: "cluttered") -------------------------
 // de-duplication: near-identical headlines from real feeds, 2026-11-14
 $nw = fn(string $t) => df_news_words($t);
 check('news dupe: same news in near-identical words merges; a running story\'s different angles do not', [

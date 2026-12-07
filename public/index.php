@@ -92,7 +92,7 @@ if ($q !== '' && $q[0] === '!') {
 
 // A sum or a unit/currency conversion typed straight into the search box goes
 // to the calculator: the answer at once, and no paid search query spent on it
-// (2026-11-12, Derek's research pick #5). df_instant_calc() is conservative --
+// (2026-11-12, research pick #5). df_instant_calc() is conservative --
 // dates, phone numbers, "7-zip", "5 things to do in Paris" stay searches.
 if ($q !== '' && df_instant_calc($q)) {
     df_daily_inc('instantcalc');

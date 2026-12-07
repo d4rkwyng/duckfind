@@ -262,7 +262,7 @@ function hn_sanitize(string $html): string {
     // byline with no paragraph spacing while every later explicit <p> in the
     // same comment got proper spacing. Group any run of non-<p> top-level
     // content into its own <p>, same as an explicit one gets. Confirmed live
-    // 2026-10-09 (Derek: "the formatting for some might be a little not
+    // 2026-10-09 (user report: "the formatting for some might be a little not
     // pretty").
     $out = ''; $buf = '';
     foreach ($div->childNodes as $c) {

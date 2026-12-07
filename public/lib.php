@@ -1533,7 +1533,7 @@ function df_captcha_gif(string $c): string {
 
 // --- Search fallback: Brave Search API (added 2026-11-12) -------------------
 // Used only when DuckDuckGo gave no usable answer for a search (both
-// endpoints backing off, blocked or unreadable) -- Derek's pick, 2026-11-12.
+// endpoints backing off, blocked or unreadable) -- chosen 2026-11-12.
 // Paid per request ($5 per 1,000, with $5 of monthly credit), so it has its
 // own daily cap on top of the shared hourly search cap: 'brave_daily_cap'
 // (default 100, 0 = never use Brave). The key is 'brave_api_key' in the
@@ -1577,7 +1577,7 @@ function df_search_engine_name(): string {
 function df_search_engine_url(): string {
     return df_search_primary() === 'brave' ? 'https://brave.com/search/' : 'https://duckduckgo.com/';
 }
-// Which backend a search asks first (added 2026-11-12, Derek: "switch to brave
+// Which backend a search asks first (added 2026-11-12, user request: "switch to brave
 // entirely with ddg on backburner"). 'search_primary' = 'brave' (default) or
 // 'ddg'; 'brave' only takes effect when Brave is configured (key + cap), so a
 // server with no key keeps searching DDG. 'ddg_enabled' = false turns DDG
@@ -2545,7 +2545,7 @@ function df_ascii_hoist(string $open, string $inner): string {
 // out of the index so only the primary site is ranked.
 // $headExtra is ALREADY-ESCAPED markup placed just before </head> (e.g. the
 // reader's <link rel="prev">); callers must escape every value in it.
-// Page width (2026-11-12, Derek's research pick #3). 'wide' = the 600px column
+// Page width (2026-11-12, research pick #3). 'wide' = the 600px column
 // (640x480 and up); 'narrow' = 472px for 512x342 compact Macs; 'hand' = the
 // full width of a PDA or old phone (160-320px). A df_width cookie wins; without
 // one it is guessed from the browser: 68k Mac browsers -> narrow, Windows CE /
@@ -2917,7 +2917,7 @@ function df_nb(string $s): string {
 }
 function df_news_top_html(array $top): string {
     if (!$top) return '';
-    // same layout as every other section (Derek 2026-11-12): thumbnail or
+    // same layout as every other section (2026-11-12): thumbnail or
     // placeholder, headline, source and time, summary -- plus the also line
     $items = [];
     foreach ($top as $t) $items[] = ['also' => (array)($t['also'] ?? [])] + (array)$t['item'];
@@ -3058,8 +3058,8 @@ function df_feed_text(string $html): string {
 // among them) ship titles with HTML entities (&#8217; etc.) already written
 // into the XML text content; SimpleXML only unescapes the outer &amp; wrapper
 // during parsing, leaving the literal "&#8217;" string behind, which e()'s
-// own escaping then re-escaped into the visibly broken "&amp;#8217;" Derek
-// spotted live. Titles don't carry markup, so no strip_tags needed here.
+// own escaping then re-escaped into the visibly broken "&amp;#8217;" spotted
+// live. Titles don't carry markup, so no strip_tags needed here.
 function df_feed_title(string $raw): string {
     return trim(html_entity_decode(trim($raw), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 }
@@ -3186,7 +3186,7 @@ function df_ph_label(string $src): string {
 }
 // img.php's news-tile text: $label wrapped to lines of at most $max chars. A
 // word too long for a line splits at its capitals first ("BleepingComputer"
-// -> "Bleeping" / "Computer", Derek 2026-11-12), and only then mid-word.
+// -> "Bleeping" / "Computer", 2026-11-12), and only then mid-word.
 function df_tile_words(string $label, int $max): array {
     $out = [];
     foreach (explode(' ', $label) as $w) {
@@ -3303,7 +3303,7 @@ function df_river(array $items, bool $showDesc = true): string {
     if ($imgOn) foreach ($items as $it) if (($it['img'] ?? '') !== '') { $col = true; break; }
 
     // favicons (fav.php): the picture-column placeholder for items without an
-    // image (Derek 2026-11-12: a placeholder, not a blank), only when the
+    // image (2026-11-12: a placeholder, not a blank), only when the
     // visitor shows images. With them on, every row gets the picture column.
     $favOn = $imgOn && (bool)df_cfg('news_favicons', true);
     if ($favOn) $col = true;
@@ -3318,7 +3318,7 @@ function df_river(array $items, bool $showDesc = true): string {
         $o .= '<tr>';
         if ($col) {
             $o .= '<td width="96" valign="top">';
-            // Every row gets the same 88x66 box (Derek 2026-11-12): the picture,
+            // Every row gets the same 88x66 box (2026-11-12): the picture,
             // cropped; or, with no picture at all, img.php's site-icon-and-name
             // tile (url=none never fetches -- it goes straight to the tile).
             if (($it['img'] ?? '') !== '' || $favOn) {
@@ -3333,7 +3333,7 @@ function df_river(array $items, bool $showDesc = true): string {
         }
         $hn = df_hn_item_id((string)($it['comments'] ?? ''));
         $desc = $showDesc ? (string)($it['desc'] ?? '') : '';
-        // Layout pass (2026-11-14, Derek: "cluttered"): the headline is a plain
+        // Layout pass (2026-11-14, user report: "cluttered"): the headline is a plain
         // link (no <b>: bold + underline shouted), the meta line sits on its own
         // line under it with every name and the date unbreakable (df_nb), so it
         // never leaves a lone "UTC" or "- BBC, Nov 14" fragment. A row with no
