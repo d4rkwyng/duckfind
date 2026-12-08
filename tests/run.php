@@ -1421,7 +1421,7 @@ check('hoist image-only link gets [link]', df_ascii_hoist('<a href="/x">', '<pre
       '<pre>@@</pre><a href="/x">[link]</a>');
 check('hoist leaves plain links alone', df_ascii_hoist('<a href="/x">', 'text'), '<a href="/x">text</a>');
 check('fallback escapes alt + links the gif', df_ascii_fallback('https://e.com/a b.png', 'A <b>'),
-      '<a href="/img.php?url=https%3A%2F%2Fe.com%2Fa+b.png">[image: A &lt;b&gt;]</a>');
+      '<a href="/img.php?url=https%3A%2F%2Fe.com%2Fa+b.png&amp;th=light">[image: A &lt;b&gt;]</a>');
 check('fallback inside a link is plain text', df_ascii_fallback('https://e.com/a.png', '', false), '[image]');
 
 // inline path, offline: gate, cache, per-page cap
@@ -1510,7 +1510,7 @@ $_COOKIE = ['df_mode' => 'ascii'];
 $rh = df_river($riv);
 check('river ascii: no thumbnails', stripos($rh, '<img') === false && strpos($rh, 'width="96"') === false, true);
 $_COOKIE = ['df_mode' => 'gray'];
-check('river gray: thumbnail kept', strpos(df_river($riv), '&amp;w=88&amp;im=gray&amp;c=1&amp;ph=') !== false, true);
+check('river gray: thumbnail kept', strpos(df_river($riv), '&amp;w=88&amp;im=gray&amp;th=light&amp;c=1&amp;ph=') !== false, true);
 $_COOKIE = [];
 
 // read.php in ascii mode, from a seeded cache (no network): art inlined in
@@ -1537,8 +1537,12 @@ $at = read_html($aU, '', ['im' => 'ascii', 'fmt' => 'txt']);
 check('read ascii + plain text: no art, no fallback links', strpos($at, '@@%%##') === false
       && strpos($at, 'BBBB') === false && strpos($at, 'word word') !== false, true);
 $ac = read_html($aU, '', ['im' => 'gray']);
-check('read gray: unchanged <img> path', strpos($ac, '<img src="/img.php?url=https%3A%2F%2Fascii-test.invalid%2Fa.png&amp;im=gray"') !== false
+check('read gray: unchanged <img> path', strpos($ac, '<img src="/img.php?url=https%3A%2F%2Fascii-test.invalid%2Fa.png&amp;im=gray&amp;th=light"') !== false
       && strpos($ac, '<pre>') === false, true);
+// reader images (theme in the URL; must run while the fixture is still cached)
+$thRead = function (?string $t) use ($aU) { preg_match_all('#<img src="(/img\.php\?[^"]*)"#', read_html($aU, '', ['im' => 'gray'], $t === null ? [] : ['df_theme' => $t]), $m); return $m[1]; };
+$thRl = $thRead('light'); $thRd = $thRead('dark');
+check('theme url: reader image URL differs by theme, same for one theme', [$thRl !== $thRd, $thRl !== [], $thRd === $thRead('dark')], [true, true, true]);
 foreach (['raw:' . $aU, $ak('https://ascii-test.invalid/a.png'), $ak('https://ascii-test.invalid/b.png'),
           'imgfail:http://127.0.0.1/c.png'] as $k) {
     $cf = df_cache_path($k); @unlink($cf); @rmdir(dirname($cf));
@@ -2134,7 +2138,7 @@ $rvNo = [['title' => 'No pic', 'link' => 'https://www.npr.org/2026/11/12/nx-s1-1
 $rvn = df_river($rvNo, false);
 check('river: no image -> the same 88x66 icon-and-name tile as a failed picture, signed per host (2026-11-12)',
       strpos($rvn, '<td width="96" valign="top"><a href="/read.php?url=') !== false
-      && strpos($rvn, '<img src="/img.php?url=none&amp;w=88&amp;c=1&amp;ph=NPR&amp;fh=www.npr.org&amp;ft=' . df_fav_token('www.npr.org') . '" width="88" height="66"') !== false
+      && strpos($rvn, '<img src="/img.php?url=none&amp;w=88&amp;th=light&amp;c=1&amp;ph=NPR&amp;fh=www.npr.org&amp;ft=' . df_fav_token('www.npr.org') . '" width="88" height="66"') !== false
       && strpos($rvn, 'fav.php') === false, true);
 check('feed images: tracking pixels and spacers are not pictures', [
     df_feed_img_ok('https://media.npr.org/include/images/tracking/npr-rss-pixel.png?story=1'), df_feed_img_ok('https://ex.org/spacer.gif'),
@@ -2474,7 +2478,7 @@ check('also cap: 9 shows 4 and +5 more', df_news_also(['A','B','C','D','E','F','
 check('top html: same table layout as the sections', [strpos($topH, '<h2>Top stories</h2><table') !== false, strpos($topH, '<ul>')], [true, false]);
 $topImg = df_news_top_html([['item' => ['title' => 'Pic story', 'link' => 'https://p.example/1', 'ts' => 1, 'src' => 'BBC', 'img' => 'https://p.example/a.jpg', 'desc' => 'Summary here'], 'also' => ['DW', 'CBC']]]);
 check('top html: thumbnail asks for the placeholder, summary and also line shown', [
-    strpos($topImg, '/img.php?url=https%3A%2F%2Fp.example%2Fa.jpg&amp;w=88&amp;c=1&amp;ph=BBC') !== false,
+    strpos($topImg, '/img.php?url=https%3A%2F%2Fp.example%2Fa.jpg&amp;w=88&amp;th=light&amp;c=1&amp;ph=BBC') !== false,
     strpos($topImg, 'Summary here') !== false, strpos($topImg, '; also:&nbsp;DW, CBC') !== false], [true, true, true]);
 $phGif = function (string $get) { $o = page_cli('img.php', '$_GET = ' . $get . ';'); $o = substr($o, 0, (int)strrpos($o, "\nCODE="));
     $i = @getimagesizefromstring($o); return $i ? $i[0] . 'x' . $i[1] : 'none'; };
@@ -2505,7 +2509,7 @@ check('tile text: run-together names split at capitals, not mid-word', [
 check('crop 4:3: wide, tall, exact and tiny sources', [df_crop_43(1600, 900), df_crop_43(600, 1200), df_crop_43(800, 600), df_crop_43(1, 1)],
     [[200, 0, 1200, 900], [0, 375, 600, 450], [0, 0, 800, 600], [0, 0, 1, 1]]);
 check('river: thumbnails ask for the 88x66 crop and declare its size',
-    strpos(df_river($riIt), '&amp;w=88&amp;c=1&amp;ph=NPR') !== false && strpos(df_river($riIt), 'width="88" height="66" border="0" alt="*"') !== false, true);
+    strpos(df_river($riIt), '&amp;w=88&amp;th=light&amp;c=1&amp;ph=NPR') !== false && strpos(df_river($riIt), 'width="88" height="66" border="0" alt="*"') !== false, true);
 check('img: crop is part of the image cache key', strpos((string)file_get_contents(__DIR__ . '/../public/img.php'), '"img3:$mode:$w" . ($crop ? \'c\' : \'\')') !== false, true);
 // news.php wiring: per-section counts, rank sources, Top box above the sections, config in the cache key
 $npSrc = (string)file_get_contents(__DIR__ . '/../public/news.php');
@@ -3468,9 +3472,6 @@ check('theme url: river thumbnail URL differs between light and dark', $thL2 !==
 check('theme url: river thumbnail URL is stable for one theme (and no cookie = light)', [$thD1 === $thD2, $thL1 === $thL2], [true, true]);
 $thFb = function (?string $t) use ($thSetCookie) { $thSetCookie($t); return df_ascii_fallback('https://e.com/a.png', 'A'); };
 check('theme url: ascii fallback link differs by theme, same for one theme', [$thFb('light') !== $thFb('dark'), $thFb('dark') === $thFb('dark')], [true, true]);
-$thRead = function (?string $t) use ($thImgSrcs, $aU) { return $thImgSrcs(read_html($aU, '', ['im' => 'gray'], $t === null ? [] : ['df_theme' => $t])); };
-$thRl = $thRead('light'); $thRd = $thRead('dark');
-check('theme url: reader image URL differs by theme, same for one theme', [$thRl !== $thRd, $thRl !== [], $thRd === $thRead('dark')], [true, true, true]);
 $thSetCookie($thSaved);
 // served pages: URL theme beats a conflicting cookie; bad value falls back to the cookie
 $thTile = function (string $get, ?string $cookie) {   // top-left pixel of the 88x66 name tile

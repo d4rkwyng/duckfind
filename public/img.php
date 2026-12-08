@@ -33,7 +33,7 @@ if (!preg_match('#^https?://#i', $url)) { img_blank(); }
 // img3 (2026-11-12): resampled downscale, Atkinson 1-bit, undithered colour.
 // img2: transparent images are composited onto the page background since
 // 2026-11-12 (was black), so the theme is part of the key and old entries retire.
-$bgDark = df_dark();
+$bgDark = df_asset_dark();   // th= from the URL (cache key), else the cookie
 $ckey = "img3:$mode:$w" . ($crop ? 'c' : '') . ':' . ($bgDark ? 'd' : 'l') . ":$year:$url";
 if (($hit = df_cache_get($ckey, 604800)) !== null) {   // 7-day image cache
     header('Content-Type: image/gif');
@@ -182,7 +182,7 @@ function img_tile_icon(): ?string {
     $host = strtolower(df_str($_GET['fh'] ?? ''));
     if (!preg_match('/^[a-z0-9.-]{1,253}$/', $host) || strpos($host, '.') === false
         || !hash_equals(df_fav_token($host), df_str($_GET['ft'] ?? ''))) return null;
-    return df_fav_icon($host, 32, df_img_mode($_GET['im'] ?? 'color'), df_dark());
+    return df_fav_icon($host, 32, df_img_mode($_GET['im'] ?? 'color'), df_asset_dark());
 }
 
 // An 88x66 tile: the site's icon (when there is one) above its name, else the
@@ -196,7 +196,7 @@ function img_placeholder(string $label, ?string $icon = null): ?string {
     $tw = 88; $th = 66; $is = 20;
     $ic = $icon !== null ? @imagecreatefromstring($icon) : false;
     $im = $ic !== false ? imagecreatetruecolor($tw, $th) : imagecreate($tw, $th);
-    $dark = df_dark();
+    $dark = df_asset_dark();
     $bw = df_img_mode($_GET['im'] ?? 'color') === 'bw';
     [$bgc, $fgc] = $bw ? [[255, 255, 255], [0, 0, 0]] : ($dark ? [[48, 50, 64], [104, 110, 140]] : [[244, 244, 244], [168, 168, 168]]);
     $bg = imagecolorallocate($im, ...$bgc);

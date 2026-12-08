@@ -79,7 +79,7 @@ if (!empty($summary['thumbnail']['source'])) {
         $art = df_ascii_inline($thumbUrl);
         echo $art ?? '<p>' . df_ascii_fallback($thumbUrl, $title) . '</p>';
     } else {
-        echo '<img src="/img.php?url=' . urlencode($thumbUrl) . '&amp;w=200" '
+        echo '<img src="/img.php?url=' . urlencode($thumbUrl) . '&amp;w=200' . df_theme_qs() . '" '
            . 'width="200" align="right" hspace="12" vspace="4" alt="">';
     }
 }

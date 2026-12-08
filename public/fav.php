@@ -60,7 +60,7 @@ if (!preg_match('/^[a-z0-9.-]{1,253}$/', $host) || strpos($host, '.') === false
     fav_out(fav_blank_gif(), 0);                    // not a host duckfind linked: nothing fetched
 }
 $mode = in_array($_GET['im'] ?? '', ['gray', 'bw'], true) ? (string)$_GET['im'] : 'color';
-$dark = df_dark();
+$dark = df_asset_dark();   // th= from the URL (cache key), else the cookie
 // lookup, render and 30-day / 1-day caching live in lib.php (df_fav_icon), shared
 // with img.php's news-thumbnail tile
 $gif = df_fav_icon($host, $FAV_SIZE, $mode, $dark);

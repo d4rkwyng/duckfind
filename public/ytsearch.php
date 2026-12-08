@@ -73,7 +73,7 @@ foreach ($results as $r) {
     // thumbnails (a results list of art blocks helps nobody)
     echo '<table cellpadding="4" cellspacing="0"><tr>'
        . ($asciiMode ? '' : '<td valign="top"><a href="/watch.php?url=' . urlencode($vurl) . '">'
-       . '<img src="/img.php?url=' . urlencode($thumb) . '&amp;w=160" width="160" border="0" alt=""></a></td>')
+       . '<img src="/img.php?url=' . urlencode($thumb) . '&amp;w=160' . df_theme_qs() . '" width="160" border="0" alt=""></a></td>')
        . '<td valign="top"><a href="/watch.php?url=' . urlencode($vurl) . '">' . e((string)($r['title'] ?? '(untitled)')) . '</a><br>'
        . '<font size="1" color="' . df_muted_color() . '">'
        . e((string)($r['channel'] ?? ''))

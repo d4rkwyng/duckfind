@@ -626,7 +626,7 @@ function extract_recipe(string $html, string $baseUrl): ?array {
             $art = df_ascii_inline($abs, DF_YEAR);
             $out .= $art ?? '<p>' . df_ascii_fallback($abs, $name) . '</p>';
         } else {
-            $iq = '&amp;w=480' . (DF_IMGMODE !== 'color' ? '&amp;im=' . DF_IMGMODE : '');
+            $iq = '&amp;w=480' . (DF_IMGMODE !== 'color' ? '&amp;im=' . DF_IMGMODE : '') . df_theme_qs();
             $out .= '<p><img src="/img.php?url=' . htmlspecialchars(urlencode($abs), ENT_QUOTES) . $iq
                   . '" alt="" border="0"></p>';
         }
@@ -1038,7 +1038,7 @@ function sanitize_node(DOMNode $node, string $baseUrl): string {
         $abs = absolutize($baseUrl, $src);
         if (!preg_match('#^https?://#i', $abs)) return '';
         if (DF_IMGMODE === 'ascii') return df_ascii_raw_img($node, $abs);
-        $q = DF_IMGMODE !== 'color' ? '&amp;im=' . DF_IMGMODE : '';
+        $q = (DF_IMGMODE !== 'color' ? '&amp;im=' . DF_IMGMODE : '') . df_theme_qs();
         if (DF_YEAR !== '') $q .= '&amp;year=' . DF_YEAR;
         return '<img src="/img.php?url=' . htmlspecialchars(urlencode($abs), ENT_QUOTES) . $q . '"'
              . safe_attrs($node, ['alt','width','height','border','hspace','vspace','align']) . '>';
@@ -1623,7 +1623,7 @@ function render_node(DOMNode $node, string $baseUrl): string {
             return $art !== null ? $art . ($cap !== '' ? substr($cap, 4) . '<br>' : '')
                                  : ' ' . df_ascii_fallback($abs, $alt, !df_in_link($node)) . ' ';
         }
-        $mode = DF_IMGMODE !== 'color' ? '&amp;im=' . DF_IMGMODE : '';
+        $mode = (DF_IMGMODE !== 'color' ? '&amp;im=' . DF_IMGMODE : '') . df_theme_qs();
         if (DF_YEAR !== '') $mode .= '&amp;year=' . DF_YEAR;   // pull era-correct image from Wayback
         return '<br><img src="/img.php?url=' . htmlspecialchars(urlencode($abs), ENT_QUOTES) . $mode
              . '" alt="' . htmlspecialchars($alt, ENT_QUOTES) . '" border="0">' . $cap . '<br>';

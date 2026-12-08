@@ -1927,6 +1927,27 @@ function df_dark(): bool {
     return (($_COOKIE['df_theme'] ?? '') === 'dark');
 }
 
+// Theme in image URLs. img.php and fav.php flatten onto the page background and
+// are served Cache-Control: public with no Vary (vintage browsers and old proxies
+// ignore Vary; Vary: Cookie would defeat caching for everyone), so the theme is
+// part of the URL, and hence of every browser/proxy cache key: th=light|dark.
+const DF_THEMES = ['light', 'dark'];
+function df_theme_name(): string { return df_dark() ? 'dark' : 'light'; }
+// '&amp;th=...' for the active theme, to append to an img.php/fav.php URL inside HTML
+function df_theme_qs(): string { return '&amp;th=' . df_theme_name(); }
+// Dark or not for a flattened image: the URL's th (validated against the known
+// list, never echoed) when present, else the cookie (old cached pages, external links).
+function df_asset_dark(): bool {
+    $t = $_GET['th'] ?? null;
+    return is_string($t) && in_array($t, DF_THEMES, true) ? $t === 'dark' : df_dark();
+}
+// /fav.php URL for a host duckfind linked (signed), for the given theme (default: the active one)
+function df_fav_url(string $host, ?string $theme = null, int $size = 32): string {
+    $theme = in_array($theme, DF_THEMES, true) ? $theme : df_theme_name();
+    return '/fav.php?h=' . rawurlencode($host) . '&amp;t=' . df_fav_token($host)
+         . ($size === 16 ? '&amp;s=16' : '') . '&amp;th=' . $theme;
+}
+
 // <body> colour attributes for the current theme. Dark mode uses the Dracula
 // palette (soft dark blue-grey, not harsh black).
 function df_body_colors(): string {
@@ -2516,7 +2537,7 @@ function df_ascii_worth_drawing(int $w, int $h, int $cols = DF_ASCII_COLS): bool
 // (no nested anchors).
 function df_ascii_fallback(string $url, string $alt, bool $link = true): string {
     $t = '[' . e($alt !== '' ? 'image: ' . $alt : 'image') . ']';
-    return $link ? '<a href="/img.php?url=' . htmlspecialchars(urlencode($url), ENT_QUOTES) . '">' . $t . '</a>' : $t;
+    return $link ? '<a href="/img.php?url=' . htmlspecialchars(urlencode($url), ENT_QUOTES) . df_theme_qs() . '">' . $t . '</a>' : $t;
 }
 
 // True if a DOM node sits inside an <a> (its fallback must then not be a link).
@@ -3224,7 +3245,7 @@ function df_tile_lines(string $label, int $max): array {
 // news rendering changes, or a deploy keeps serving the old page for up to an
 // hour (f739e45's Top stories layout was hidden that way, 2026-11-12). One
 // helper so news.php and the operator's cache-clear script can't disagree.
-const DF_NEWS_RENDER_VER = 8;   // 8: a dropped duplicate's HN comments link moves to the kept item; 7: layout pass (meta line, dedupe, quiet tile, phone width); 6: tile for every image-less row; 5: Lynx div; 4: 88x66 thumbnails
+const DF_NEWS_RENDER_VER = 9;   // 9: th= theme in image URLs; 8: a dropped duplicate's HN comments link moves to the kept item; 7: layout pass (meta line, dedupe, quiet tile, phone width); 6: tile for every image-less row; 5: Lynx div; 4: 88x66 thumbnails
 function df_news_page_key(string $img, string $mode, bool $dark, string $text, string $width = 'wide'): string {
     $cfg = substr(sha1(serialize([df_cfg('news_sections', null), df_cfg('news_favicons', null),
                                   df_cfg('news_section_counts', null), df_cfg('news_top_max', null),
@@ -3332,7 +3353,7 @@ function df_river(array $items, bool $showDesc = true): string {
             if (($it['img'] ?? '') !== '' || $favOn) {
                 $o .= '<a href="' . $ru . '"><img src="/img.php?url='
                     . (($it['img'] ?? '') !== '' ? htmlspecialchars(urlencode($it['img']), ENT_QUOTES) : 'none')
-                    . '&amp;w=88' . $imMode
+                    . '&amp;w=88' . $imMode . df_theme_qs()
                     . '&amp;c=1&amp;ph=' . rawurlencode(df_ph_label((string)($it['src'] ?? '')))
                     . (($fh = df_fav_host((string)$it['link'])) !== '' ? '&amp;fh=' . rawurlencode($fh) . '&amp;ft=' . df_fav_token($fh) : '')
                     . '" width="88" height="66" border="0" alt="*"></a>';
