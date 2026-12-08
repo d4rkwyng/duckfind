@@ -3511,10 +3511,52 @@ $thFav = function (string $extra, ?string $cookie) use ($thFh) {
 check('theme url: fav.php th beats the cookie; no th keeps the cookie; invalid th ignored',
       [$thFav(', "th" => "light"', 'dark'), $thFav(', "th" => "dark"', 'light'), $thFav('', 'dark'), $thFav(', "th" => "x\' OR 1"', 'dark')],
       ['light', 'dark', 'dark', 'dark']);
-check('theme url: the favicon URL helper differs by theme and carries the signed host',
-      [function_exists('df_fav_url') && df_fav_url('a.example', 'light') !== df_fav_url('a.example', 'dark'),
-       function_exists('df_fav_url') && df_fav_url('a.example', 'dark') === df_fav_url('a.example', 'dark'),
-       function_exists('df_fav_url') && strpos(df_fav_url('a.example', 'dark'), 't=' . df_fav_token('a.example')) !== false], [true, true, true]);
+// the favicon URL, built by hand (no generator emits fav.php today; the news river's tile goes
+// through img.php fh/ft): the th in the URL alone decides the flattening, whatever the cookie
+$thFavUrl = function (string $theme) use ($thFh) { return '/fav.php?h=' . rawurlencode($thFh) . '&t=' . df_fav_token($thFh) . '&th=' . $theme; };
+$thFavGet = function (string $url) { parse_str((string)parse_url($url, PHP_URL_QUERY), $q); return $q; };
+$thFavByUrl = function (string $url, string $cookie) use ($thFavGet) {
+    $o = page_cli('fav.php', '$_COOKIE["df_theme"] = ' . var_export($cookie, true) . '; $_GET = ' . var_export($thFavGet($url), true) . ';');
+    $g = @imagecreatefromstring(substr($o, 0, (int)strrpos($o, "\nCODE=")));
+    return $g === false ? 'none' : (imagecolorsforindex($g, imagecolorat($g, 16, 16))['red'] > 128 ? 'light' : 'dark');
+};
+check('theme url: hand-built fav.php URLs differ by theme, repeat for one theme, carry the signed host',
+      [$thFavUrl('light') !== $thFavUrl('dark'), $thFavUrl('dark') === $thFavUrl('dark'), strpos($thFavUrl('dark'), 't=' . df_fav_token($thFh)) !== false], [true, true, true]);
+check('theme url: fav.php served from each URL gives that theme, against a conflicting cookie',
+      [$thFavByUrl($thFavUrl('light'), 'dark'), $thFavByUrl($thFavUrl('dark'), 'light')], ['light', 'dark']);
+
+// news.php through the real path (df_swr_page + df_news_page_key): the page cache is per theme, so
+// a light visitor never gets the dark page's th=dark thumbnails (or the reverse). Feed copies are
+// seeded under the real feed cache key; no network. Two renders share one cache dir.
+$thNewsFeed = 'https://theme-news-' . getmypid() . '.example/rss';
+$thNewsRun = function (string $cookie) use ($thNewsFeed) {
+    $items = [['title' => 'Alpha story', 'link' => 'https://news.example/a', 'ts' => time() - 60, 'desc' => '', 'img' => 'https://news.example/a.jpg', 'comments' => ''],
+              ['title' => 'Bravo story', 'link' => 'https://other.example/b', 'ts' => time() - 120, 'desc' => '', 'img' => '', 'comments' => '']];
+    $o = page_cli('news.php', '$GLOBALS["DF_CFG"]["news_sections"] = ["World" => ["Src" => ' . var_export($thNewsFeed, true) . ']];'
+        . '$GLOBALS["DF_CFG"]["news_top_max"] = 0;'
+        . '$_COOKIE["df_theme"] = ' . var_export($cookie, true) . ';'
+        . 'df_cache_put(df_feed_cache_key(' . var_export($thNewsFeed, true) . '), serialize(' . var_export($items, true) . '));'
+        . '$k = df_news_page_key("1", df_page_img_mode("color"), df_dark(), "n", df_page_width());'
+        . 'register_shutdown_function(function () use ($k) { echo "\nKEY=" . $k . "\nCACHED=" . (int)(df_cache_get($k, 86400) !== null); });');
+    preg_match('/\nKEY=(\S+)\nCACHED=(\d)/', $o, $m);
+    return [substr_count($o, 'th=dark'), substr_count($o, 'th=light'), substr_count($o, '/img.php?'), $m[1] ?? '', $m[2] ?? ''];
+};
+$thNd = $thNewsRun('dark'); $thNl = $thNewsRun('light'); $thNd2 = $thNewsRun('dark');
+check('theme url: news.php dark visitor gets th=dark thumbnails only, page cached', [$thNd[0] === $thNd[2] && $thNd[2] >= 2, $thNd[1], $thNd[4]], [true, 0, '1']);
+check('theme url: news.php light visitor (same cache dir) gets th=light only, not the dark page', [$thNl[1] === $thNl[2] && $thNl[2] >= 2, $thNl[0], $thNl[4]], [true, 0, '1']);
+check('theme url: news.php page cache keys differ by theme; a repeat dark view is still dark', [$thNd[3] !== $thNl[3], $thNd2[0] === $thNd2[2] && $thNd2[1] === 0], [true, true]);
+df_cache_del(df_feed_cache_key($thNewsFeed));
+
+// feed cache: df_feed_parse (what df_feed_items stores under feed2:) keeps the SOURCE image URL,
+// never an img.php URL and never th= (the proxy URL is built at render time, per visitor)
+$thFeed = df_feed_parse('<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>'
+    . '<item><title>E</title><link>https://s.example/1</link><enclosure url="https://s.example/e.jpg?x=1" type="image/jpeg" length="1"/></item>'
+    . '<item><title>M</title><link>https://s.example/2</link><media:thumbnail url="https://s.example/m.jpg"/></item>'
+    . '<item><title>D</title><link>https://s.example/3</link><description>&lt;img src="https://s.example/d.png"&gt;</description></item>'
+    . '</channel></rss>');
+check('feed cache: parsed items keep the source image URL, no img.php and no th= added', [
+    array_column($thFeed, 'img'), array_sum(array_map(fn($i) => (int)(strpos($i['img'], 'img.php') !== false), $thFeed))],
+    [['https://s.example/e.jpg?x=1', 'https://s.example/m.jpg', 'https://s.example/d.png'], 0]);
 
 // Guard (2026-11-12): nothing may follow this summary. Checks appended after
 // the final exit() never run and silently go uncounted; that hid 4 tests once.

@@ -1941,13 +1941,6 @@ function df_asset_dark(): bool {
     $t = $_GET['th'] ?? null;
     return is_string($t) && in_array($t, DF_THEMES, true) ? $t === 'dark' : df_dark();
 }
-// /fav.php URL for a host duckfind linked (signed), for the given theme (default: the active one)
-function df_fav_url(string $host, ?string $theme = null, int $size = 32): string {
-    $theme = in_array($theme, DF_THEMES, true) ? $theme : df_theme_name();
-    return '/fav.php?h=' . rawurlencode($host) . '&amp;t=' . df_fav_token($host)
-         . ($size === 16 ? '&amp;s=16' : '') . '&amp;th=' . $theme;
-}
-
 // <body> colour attributes for the current theme. Dark mode uses the Dracula
 // palette (soft dark blue-grey, not harsh black).
 function df_body_colors(): string {
