@@ -262,11 +262,11 @@ unset($_SERVER['REMOTE_ADDR'], $GLOBALS['DF_CFG']['stream_max_per_client'], $GLO
 $deadFeed = 'http://127.0.0.1/feed.xml';
 check('dead feed returns nothing', df_feed_items($deadFeed, 5), []);
 check('dead feed is negative-cached', df_cache_get('feedfail:' . $deadFeed, 600), '1');
-check('dead feed not cached as a success', df_cache_get('feed2:' . $deadFeed, 1800), null);
-foreach (['feedfail:', 'feed2:'] as $pfx) {
-    $cf = df_cache_path($pfx . $deadFeed);
-    @unlink($cf); @rmdir(dirname($cf));
-}
+check('dead feed not cached as a success', df_cache_get(df_feed_cache_key($deadFeed), 1800), null);
+$cf = df_cache_path('feedfail:' . $deadFeed);
+@unlink($cf); @rmdir(dirname($cf));
+$cf = df_cache_path(df_feed_cache_key($deadFeed));
+@unlink($cf); @rmdir(dirname($cf));
 
 // --- browser-proof measurement (pob counters) -------------------------------
 $tok2 = df_pob_token();
@@ -2078,8 +2078,8 @@ check('hn item id from comments URL', [df_hn_item_id('https://news.ycombinator.c
 // stale fallback: a cached copy older than 30 min but under a day is served when
 // the fetch fails (unresolvable host), and the failure is negative-cached
 $stU = 'https://feed-dead-' . getmypid() . '.invalid/rss';
-df_cache_put('feed2:' . $stU, serialize([['title' => 'Old but good', 'link' => 'https://ex.org/old', 'ts' => time() - 7200, 'desc' => '', 'img' => '', 'comments' => '']]));
-touch(df_cache_path('feed2:' . $stU), time() - 7200);
+df_cache_put(df_feed_cache_key($stU), serialize([['title' => 'Old but good', 'link' => 'https://ex.org/old', 'ts' => time() - 7200, 'desc' => '', 'img' => '', 'comments' => '']]));
+touch(df_cache_path(df_feed_cache_key($stU)), time() - 7200);
 $ff0 = df_daily_count('feedfail');
 check('feed stale fallback: failed fetch serves the cached copy', array_column(df_feed_items($stU, 5, 2), 'title'), ['Old but good']);
 check('feed stale fallback: failure counted and negative-cached', [df_daily_count('feedfail'), df_cache_get('feedfail:' . $stU, 600) !== null], [$ff0 + 1, true]);
@@ -2087,8 +2087,8 @@ check('feed stale fallback: negative cache serves stale without a fetch', array_
 check('feed stale fallback: no copy at all is []', df_feed_items('https://feed-none-' . getmypid() . '.invalid/rss', 5, 2), []);
 // site-wide hourly feed cap: over it, the cached copy and no fetch
 $cpU = 'https://feed-capped-' . getmypid() . '.invalid/rss';
-df_cache_put('feed2:' . $cpU, serialize([['title' => 'Capped copy', 'link' => 'https://ex.org/c', 'ts' => 1, 'desc' => '', 'img' => '', 'comments' => '']]));
-touch(df_cache_path('feed2:' . $cpU), time() - 7200);
+df_cache_put(df_feed_cache_key($cpU), serialize([['title' => 'Capped copy', 'link' => 'https://ex.org/c', 'ts' => 1, 'desc' => '', 'img' => '', 'comments' => '']]));
+touch(df_cache_path(df_feed_cache_key($cpU)), time() - 7200);
 $fc0 = df_daily_count('feedcapped');
 $feedCapSaved = $GLOBALS['DF_CFG']['feed_hourly_cap'] ?? null;
 $GLOBALS['DF_CFG']['feed_hourly_cap'] = 1;
@@ -3442,6 +3442,18 @@ $swNp = page_cli('news.php', '$GLOBALS["DF_CFG"]["news_sections"] = [];'
 check('news.php: stale page served before the detach, rebuild after it, unhealthy rebuild not cached', [
     strpos($swNp, 'STALE-NEWS<!--DETACHED-->') === 0, strpos($swNp, 'No news sections') === false, strpos($swNp, "\nKEPT=STALE-NEWS") !== false],
     [true, true, true]);
+
+// A copy cached under the old unversioned key must not be served. Parse-time
+// changes (df_feed_parse / df_feed_img) otherwise stay hidden until the cache
+// is cleared by hand (2026-11-12).
+$oldKeyU = 'https://feed-unversioned-' . getmypid() . '.example/rss';
+df_cache_put('feed2:' . $oldKeyU, serialize([['title' => 'Unversioned copy', 'link' => 'https://ex.org/oldkey', 'ts' => 1, 'desc' => '', 'img' => '', 'comments' => '']]));
+check('feed stale: a copy under the old unversioned feed2 key is not served', df_feed_items_stale($oldKeyU, 5), []);
+df_cache_del('feed2:' . $oldKeyU);
+$ckA = df_feed_cache_key('https://feeds.example/a.xml');
+$ckB = df_feed_cache_key('https://feeds.example/b.xml');
+check('feed cache key differs for different URLs', $ckA !== $ckB, true);
+check('feed cache key contains the parse version', strpos($ckA, ':' . DF_FEED_PARSE_VER . ':') !== false, true);
 
 // Guard (2026-11-12): nothing may follow this summary. Checks appended after
 // the final exit() never run and silently go uncounted; that hid 4 tests once.

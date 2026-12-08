@@ -2682,9 +2682,17 @@ function page_foot(bool $tagline = true, bool $navRow = true): string {
 //  - 'comments' carries an item's discussion URL (RSS <comments>);
 //  - a description that is only "Comments" (Hacker News's feed) is dropped;
 //  - future-dated items are clamped to now.
+// Bump DF_FEED_PARSE_VER on any change to df_feed_parse / df_feed_img output,
+// or a deploy keeps serving items parsed by the old code until the cache is
+// cleared by hand (happened 2026-11-12). One helper so the fresh read, the
+// write, and the stale read can't disagree.
+const DF_FEED_PARSE_VER = 1;
+function df_feed_cache_key(string $url): string {
+    return 'feed2:' . DF_FEED_PARSE_VER . ':' . $url;
+}
 function df_feed_items(string $url, int $limit, int $timeout = 0): array {
     $limit = min($limit, 15);
-    if (($c = df_cache_get('feed2:' . $url, 1800)) !== null) {
+    if (($c = df_cache_get(df_feed_cache_key($url), 1800)) !== null) {
         $d = @unserialize($c, ["allowed_classes" => false]);
         if (is_array($d)) return array_slice($d, 0, $limit);
     }
@@ -2707,7 +2715,7 @@ function df_feed_items(string $url, int $limit, int $timeout = 0): array {
     $out = array_values(array_filter($out,
         fn($i) => $i['title'] !== '' && preg_match('#^https?://#i', $i['link'])));
     if ($ok) {
-        df_cache_put('feed2:' . $url, serialize($out));   // don't cache transient failures...
+        df_cache_put(df_feed_cache_key($url), serialize($out));   // don't cache transient failures...
         return array_slice($out, 0, $want);
     }
     df_cache_put('feedfail:' . $url, '1');                // ...beyond the 10-min negative entry
@@ -3040,7 +3048,7 @@ function df_hn_item_id(string $url): int {
 // Cache-only variant: returns whatever copy exists (up to a day old) without
 // ever touching the network. Used when a page's fetch budget is spent.
 function df_feed_items_stale(string $url, int $limit): array {
-    if (($c = df_cache_get('feed2:' . $url, 86400)) !== null) {
+    if (($c = df_cache_get(df_feed_cache_key($url), 86400)) !== null) {
         $d = @unserialize($c, ["allowed_classes" => false]);
         if (is_array($d)) return array_slice($d, 0, min($limit, 15));
     }
