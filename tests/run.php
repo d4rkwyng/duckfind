@@ -3455,6 +3455,66 @@ $ckB = df_feed_cache_key('https://feeds.example/b.xml');
 check('feed cache key differs for different URLs', $ckA !== $ckB, true);
 check('feed cache key contains the parse version', strpos($ckA, ':' . DF_FEED_PARSE_VER . ':') !== false, true);
 
+// --- theme in the image/favicon URL (2026-12-08, Grok g53 #1) ---------------
+// img.php / fav.php flatten onto the visitor's theme background but are sent
+// Cache-Control: public with no Vary (old browsers and proxies ignore Vary), so
+// the theme must be part of the URL, i.e. of the cache key. th=light|dark.
+$thSetCookie = function (?string $t) { if ($t === null) unset($_COOKIE['df_theme']); else $_COOKIE['df_theme'] = $t; };
+$thSaved = $_COOKIE['df_theme'] ?? null;
+$thImgSrcs = function (string $html): array { preg_match_all('#<img src="(/img\.php\?[^"]*)"#', $html, $m); return $m[1]; };
+$thRiver = function (?string $t) use ($thSetCookie, $thImgSrcs, $riIt) { $thSetCookie($t); return $thImgSrcs(df_river($riIt)); };
+$thL1 = $thRiver(null); $thL2 = $thRiver('light'); $thD1 = $thRiver('dark'); $thD2 = $thRiver('dark');
+check('theme url: river thumbnail URL differs between light and dark', $thL2 !== $thD1 && $thL2 !== [] && $thD1 !== [], true);
+check('theme url: river thumbnail URL is stable for one theme (and no cookie = light)', [$thD1 === $thD2, $thL1 === $thL2], [true, true]);
+$thFb = function (?string $t) use ($thSetCookie) { $thSetCookie($t); return df_ascii_fallback('https://e.com/a.png', 'A'); };
+check('theme url: ascii fallback link differs by theme, same for one theme', [$thFb('light') !== $thFb('dark'), $thFb('dark') === $thFb('dark')], [true, true]);
+$thRead = function (?string $t) use ($thSetCookie, $thImgSrcs, $aU) { $thSetCookie($t); return $thImgSrcs(read_html($aU, '', ['im' => 'gray'])); };
+$thRl = $thRead('light'); $thRd = $thRead('dark');
+check('theme url: reader image URL differs by theme, same for one theme', [$thRl !== $thRd, $thRl !== [], $thRd === $thRead('dark')], [true, true, true]);
+$thSetCookie($thSaved);
+// served pages: URL theme beats a conflicting cookie; bad value falls back to the cookie
+$thTile = function (string $get, ?string $cookie) {   // top-left pixel of the 88x66 name tile
+    $o = page_cli('img.php', ($cookie !== null ? '$_COOKIE["df_theme"] = ' . var_export($cookie, true) . ';' : '')
+        . '$_GET = ["url" => "not-a-url", "ph" => "Theme Probe"' . $get . '];');
+    $g = @imagecreatefromstring(substr($o, 0, (int)strrpos($o, "\nCODE=")));
+    if ($g === false) return 'none';
+    $c = imagecolorsforindex($g, imagecolorat($g, 1, 1));
+    return $c['red'] . ',' . $c['green'] . ',' . $c['blue'];
+};
+check('theme url: img.php th=light beats a dark cookie', $thTile(', "th" => "light"', 'dark'), '244,244,244');
+check('theme url: img.php th=dark beats a light cookie', $thTile(', "th" => "dark"', 'light'), '48,50,64');
+check('theme url: img.php without th keeps the cookie (old cached pages)', [$thTile('', 'dark'), $thTile('', null)], ['48,50,64', '244,244,244']);
+check('theme url: img.php invalid th falls back to the cookie, never echoed', [$thTile(', "th" => "<b>evil"', 'dark'), $thTile(', "th" => ["dark"]', 'light'), $thTile(', "th" => "DARK"', 'light')],
+      ['48,50,64', '244,244,244', '244,244,244']);
+// server cache: the entry for the URL's theme is the one served
+$thUrl = 'https://theme-cache.invalid/p-' . getmypid() . '.png';
+$thGif = function (int $r) { $i = imagecreate(20, 20); imagecolorallocate($i, $r, 0, 0); ob_start(); imagegif($i); return (string)ob_get_clean(); };
+df_cache_put('img3:color:480:l::' . $thUrl, $thGif(200)); df_cache_put('img3:color:480:d::' . $thUrl, $thGif(100));
+$thHit = function (string $get, ?string $cookie) use ($thUrl) {
+    $o = page_cli('img.php', ($cookie !== null ? '$_COOKIE["df_theme"] = ' . var_export($cookie, true) . ';' : '')
+        . '$_GET = ["url" => ' . var_export($thUrl, true) . $get . '];');
+    $g = @imagecreatefromstring(substr($o, 0, (int)strrpos($o, "\nCODE=")));
+    return $g === false ? 'none' : imagecolorsforindex($g, imagecolorat($g, 1, 1))['red'];
+};
+check('theme url: img.php cache hit follows th, not the cookie', [$thHit(', "th" => "light"', 'dark'), $thHit(', "th" => "dark"', 'light'), $thHit('', 'dark')], [200, 100, 100]);
+// fav.php: same rule, and its 30-day cache entry is per theme
+$thFh = 'theme-fav-' . getmypid() . '.example';
+$thFs = function (int $v) { $s = imagecreatetruecolor(32, 32); imagefill($s, 0, 0, imagecolorallocate($s, $v, $v, $v)); return df_fav_render($s, 32, 'color', false); };
+df_cache_put('fav:32:color:l:' . $thFh, $thFs(250)); df_cache_put('fav:32:color:d:' . $thFh, $thFs(20));
+$thFav = function (string $extra, ?string $cookie) use ($thFh) {
+    $o = page_cli('fav.php', ($cookie !== null ? '$_COOKIE["df_theme"] = ' . var_export($cookie, true) . ';' : '')
+        . '$_GET = ["h" => ' . var_export($thFh, true) . ', "t" => ' . var_export(df_fav_token($thFh), true) . $extra . '];');
+    $g = @imagecreatefromstring(substr($o, 0, (int)strrpos($o, "\nCODE=")));
+    return $g === false ? 'none' : imagecolorsforindex($g, imagecolorat($g, 16, 16))['red'];
+};
+check('theme url: fav.php th beats the cookie; no th keeps the cookie; invalid th ignored',
+      [$thFav(', "th" => "light"', 'dark'), $thFav(', "th" => "dark"', 'light'), $thFav('', 'dark'), $thFav(', "th" => "x\' OR 1"', 'dark')],
+      [250, 20, 20, 20]);
+check('theme url: the favicon URL helper differs by theme and carries the signed host',
+      [function_exists('df_fav_url') && df_fav_url('a.example', 'light') !== df_fav_url('a.example', 'dark'),
+       function_exists('df_fav_url') && df_fav_url('a.example', 'dark') === df_fav_url('a.example', 'dark'),
+       function_exists('df_fav_url') && strpos(df_fav_url('a.example', 'dark'), 't=' . df_fav_token('a.example')) !== false], [true, true, true]);
+
 // Guard (2026-11-12): nothing may follow this summary. Checks appended after
 // the final exit() never run and silently go uncounted; that hid 4 tests once.
 (function () {
