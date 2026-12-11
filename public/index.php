@@ -109,7 +109,7 @@ if ($q === '') {
     echo '<table width="' . (df_page_width() === 'wide' ? '460' : '100%') . '" border="0" cellpadding="0" cellspacing="0"><tr><td align="center">' . "\n";
 
     // masthead
-    echo '<br><img src="/duck.gif?v=4" alt="[DuckFind]" width="128" height="120" border="0"><br>' . "\n";
+    echo '<br><img src="/duck-logo.gif?v=5" alt="[DuckFind]" width="128" height="125" border="0"><br>' . "\n";
     echo '<font size="6"><b>Duck<font color="#E88C22">Find</font></b></font><br>' . "\n";
     echo '<font size="2"><i>the modern web, in plain HTML -- for vintage computers</i></font>' . "\n";
 

@@ -64,7 +64,7 @@ echo '<p>Inspired by FrogFind (frogfind.com) -- an independent, '
    . 'yourself</a>.</p>';
 
 echo '<h2>Privacy</h2>';
-echo '<img src="/duck-privacy.gif" alt="' . DUCKFIND_NAME . '" width="200" height="200" align="right" hspace="12" vspace="4">';
+echo '<img src="/duck-privacy.gif" alt="' . DUCKFIND_NAME . '" width="192" height="200" align="right" hspace="12" vspace="4">';
 // A host that hasn't affirmed the no-logs claims must say who it is NOT:
 // visitors shouldn't read the official site's reputation into a mirror or an
 // independently hosted copy whose operator's logging we can't vouch for.
@@ -147,7 +147,7 @@ if (trim((string)df_cfg('privacy_extra', '')) !== '') {
 }
 
 echo '<h2>Limits</h2>';
-echo '<img src="/duck-limits.gif" alt="' . DUCKFIND_NAME . '" width="200" height="200" align="left" hspace="12" vspace="4">';
+echo '<img src="/duck-limits.gif" alt="' . DUCKFIND_NAME . '" width="188" height="200" align="left" hspace="12" vspace="4">';
 echo '<p>Limits keep ' . DUCKFIND_NAME . ' available for everyone, and keep the sites and '
    . 'services it talks to happy.</p>';
 $aiOn    = trim((string)df_cfg('ai_api_key', '')) !== '';
@@ -236,7 +236,7 @@ echo '<p><b>Sizes:</b> fetches are capped in size and time, so very large pages 
 echo '<br clear="left">';
 
 echo '<h2>Meet Mallard</h2>';
-echo '<img src="/duck-mallard.gif" alt="Mallard" width="200" height="199" align="right" hspace="12" vspace="4">';
+echo '<img src="/duck-mallard.gif" alt="Mallard" width="200" height="196" align="right" hspace="12" vspace="4">';
 echo '<p>Mallard is ' . DUCKFIND_NAME . '&#39;s detective duck -- he does the legwork of '
    . 'fetching, stripping, and converting the modern web so your old browser never has to '
    . 'deal with it directly.</p>';
