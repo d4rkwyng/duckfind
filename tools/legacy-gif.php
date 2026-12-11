@@ -10,8 +10,10 @@
 // premultiplied, edge pixels matted onto white (the classic page colour), alpha
 // thresholded at 50%, transparent key = FFFFFF (never near-black). Opaque
 // pixels are held at <= FE so a white body can never be eaten by the key.
+if (PHP_SAPI !== 'cli') { exit(1); }        // command-line tool only; tools/ is outside public/
 if ($argc !== 5) { fwrite(STDERR, "usage: legacy-gif.php in.gif out.gif width height\n"); exit(2); }
 [, $in, $out, $W, $H] = $argv; $W = (int)$W; $H = (int)$H;
+if ($W < 1 || $H < 1 || $W > 2048 || $H > 2048) { fwrite(STDERR, "width/height must be 1..2048\n"); exit(2); }
 $src = imagecreatefromgif($in);
 $sw = imagesx($src); $sh = imagesy($src); $t = imagecolortransparent($src);
 $px = [];                                   // [r,g,b,a] per source pixel
