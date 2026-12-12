@@ -1,0 +1,14 @@
+# /etc/systemd/system/transcoder-cache-clean.service
+[Unit]
+Description=Cap the transcoder cache (size budget, age, stale locks and tmp dirs)
+
+[Service]
+Type=oneshot
+User=transcoder
+Group=transcoder
+ExecStart=/opt/transcoder/cache-clean.sh
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/cache/transcoder
+ProtectHome=true
+PrivateTmp=true

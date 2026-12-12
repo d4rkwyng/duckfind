@@ -1,0 +1,10 @@
+# /etc/systemd/system/transcoder-cache-clean.timer
+[Unit]
+Description=Hourly transcoder cache cap
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
