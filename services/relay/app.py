@@ -1,6 +1,7 @@
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import fcntl
@@ -9,6 +10,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from flask import Flask, request, send_file, abort, Response, jsonify
+
+import cache
 
 app = Flask(__name__)
 
@@ -32,6 +35,12 @@ PROFILES = {
 DEFAULT_PROFILE = "mpeg1"
 
 YTDLP = "/opt/ytdlp-venv/bin/yt-dlp"
+
+# Cache cap (cache.py): total bytes of cached videos, and the free space a new transcode needs.
+CACHE_BUDGET = cache.env_int("RELAY_CACHE_BUDGET_BYTES", cache.DEFAULT_BUDGET)
+MIN_FREE = cache.env_int("RELAY_MIN_FREE_BYTES", cache.DEFAULT_MIN_FREE)
+# Free space held back for each transcode already running (its tmp dir grows while it runs).
+JOB_RESERVE = cache.env_int("RELAY_JOB_RESERVE_BYTES", cache.DEFAULT_JOB_RESERVE)
 
 
 def require_secret():
@@ -67,17 +76,70 @@ def video():
     out_path = CACHE_DIR / f"{key}.{ext}"
     lock_path = CACHE_DIR / f"{key}.lock"
 
-    if not out_path.exists():
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        with open(lock_path, "w") as lock_file:
-            fcntl.flock(lock_file, fcntl.LOCK_EX)
+    # Two passes: eviction can remove a cached video between the exists() check and
+    # send_file opening it; the second pass rebuilds it instead of answering 500.
+    for _ in range(2):
+        if not out_path.exists():
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            lock_file = _acquire(lock_path, blocking=True)
             try:
                 if not out_path.exists():
-                    _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path)
+                    _make_room_or_503()
+                    try:
+                        _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path)
+                    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+                        # The tmp dir (and any partial output) is already gone with it.
+                        if _disk_free() < MIN_FREE:
+                            abort(503, "relay cache is full, try again later")
+                        abort(502, "fetch or transcode failed")
             finally:
                 fcntl.flock(lock_file, fcntl.LOCK_UN)
+                lock_file.close()
+        cache.touch(out_path)
+        try:
+            return send_file(out_path, mimetype=mimetype, conditional=True)
+        except FileNotFoundError:
+            continue
+    abort(503, "relay cache is busy, try again later")
 
-    return send_file(out_path, mimetype=mimetype, conditional=True)
+
+def _acquire(lock_path, blocking=True):
+    """flock `lock_path`; None if not blocking and it is held.
+
+    The cache cleaner may unlink an old unheld lock file. A request that opened that
+    file just before would then hold a lock on an unlinked inode while the next request
+    creates a new one, so after locking, check the path still names the locked inode,
+    and start over if not. Mode "a": opening never truncates or touches the file.
+    """
+    while True:
+        f = open(lock_path, "a")
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        except BlockingIOError:
+            f.close()
+            return None
+        try:
+            same = os.fstat(f.fileno()).st_ino == os.stat(lock_path).st_ino
+        except FileNotFoundError:
+            same = False
+        if same:
+            return f
+        fcntl.flock(f, fcntl.LOCK_UN)
+        f.close()
+
+
+def _disk_free():
+    try:
+        return shutil.disk_usage(CACHE_DIR).free
+    except OSError:
+        return 0
+
+
+def _make_room_or_503():
+    try:
+        cache.ensure_room(CACHE_DIR, CACHE_BUDGET, MIN_FREE, reserve_per_job=JOB_RESERVE)
+    except cache.CacheFull:
+        abort(503, "relay cache is full, try again later")
 
 
 def _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path):
@@ -107,7 +169,11 @@ def _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path):
 def _locked_by_other(lock_path):
     if not lock_path.exists():
         return False
-    with open(lock_path, "w") as f:
+    try:
+        f = open(lock_path, "a")   # "a": probing must not truncate or refresh the lock file
+    except OSError:
+        return False
+    with f:
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -157,17 +223,21 @@ def queue():
         return jsonify(status="ready")
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    lock_file = open(lock_path, "w")
-    try:
-        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        lock_file.close()
+    lock_file = _acquire(lock_path, blocking=False)
+    if lock_file is None:
         return jsonify(status="processing")
 
     if out_path.exists():
         fcntl.flock(lock_file, fcntl.LOCK_UN)
         lock_file.close()
         return jsonify(status="ready")
+
+    try:
+        cache.ensure_room(CACHE_DIR, CACHE_BUDGET, MIN_FREE, reserve_per_job=JOB_RESERVE)
+    except cache.CacheFull:
+        fcntl.flock(lock_file, fcntl.LOCK_UN)
+        lock_file.close()
+        return jsonify(status="full"), 503
 
     def worker():
         try:

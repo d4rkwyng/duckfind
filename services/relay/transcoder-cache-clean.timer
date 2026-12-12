@@ -1,9 +1,9 @@
 # /etc/systemd/system/transcoder-cache-clean.timer
 [Unit]
-Description=Daily transcoder cache eviction
+Description=Hourly transcoder cache cap
 
 [Timer]
-OnCalendar=daily
+OnCalendar=hourly
 Persistent=true
 
 [Install]

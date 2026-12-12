@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
-# Evict transcoded videos + stale locks older than 30 days from the relay cache.
+# Cap the relay cache: unused videos (any extension) older than 30 days, then least recently
+# used first down to RELAY_CACHE_BUDGET_BYTES (default 8 GiB), stale unheld .lock files and
+# leftover tmp* dirs from killed transcodes. The logic is in cache.py (stdlib only).
 set -euo pipefail
-find /var/cache/transcoder -maxdepth 1 -type f \( -name '*.mpg' -o -name '*.avi' -o -name '*.flv' -o -name '*.lock' \) -mtime +30 -delete
+exec "${RELAY_PYTHON:-/opt/ytdlp-venv/bin/python3}" "${RELAY_CACHE_PY:-/opt/transcoder/cache.py}" \
+  "${RELAY_CACHE_DIR:-/var/cache/transcoder}"
