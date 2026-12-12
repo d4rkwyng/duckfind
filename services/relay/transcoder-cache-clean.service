@@ -1,0 +1,7 @@
+# /etc/systemd/system/transcoder-cache-clean.service
+[Unit]
+Description=Evict transcoder cache entries older than 30 days
+
+[Service]
+Type=oneshot
+ExecStart=/opt/transcoder/cache-clean.sh
