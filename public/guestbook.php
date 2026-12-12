@@ -62,7 +62,7 @@ echo page_head(DUCKFIND_NAME . ' - guestbook');
 echo '<form action="/" method="get">' . df_brand_link() . '&nbsp;&nbsp;'
    . '<input type="text" name="q" size="26">&nbsp;<input type="submit" value="Quack!"></form>';
 echo '<h2>Guest<font color="#E88C22">book</font></h2>';
-echo '<img src="/duck-guestbook.gif" alt="' . DUCKFIND_NAME . '" width="187" height="200" align="right" hspace="12" vspace="4">';
+echo '<img src="/duck-guestbook.gif?v=5" alt="' . DUCKFIND_NAME . '" width="187" height="200" align="right" hspace="12" vspace="4">';
 echo '<p><font size="1">Sign in from your vintage machine! Say what hardware and browser '
    . 'got you here. Entries appear after a quick review.</font></p>';
 
