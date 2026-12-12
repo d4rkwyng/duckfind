@@ -18,6 +18,7 @@ import fcntl
 import os
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -216,6 +217,28 @@ def ensure_room(cache_dir, budget=DEFAULT_BUDGET, min_free=DEFAULT_MIN_FREE, dis
     if disk_free() < need:
         raise CacheFull(f"less than {need} bytes free after eviction")
     return stats
+
+
+ADMISSION_FILE = ".admission"   # a dot name: never counted as a video or a lock
+
+
+def admit(cache_dir, budget=DEFAULT_BUDGET, min_free=DEFAULT_MIN_FREE, reserve_per_job=0,
+          disk_free=None):
+    """Admit one transcode: make room, then create its tmp* dir, all under one admission lock.
+
+    Holding the lock until the tmp dir exists means the next admission already counts this
+    job in running_jobs(), so concurrent admissions cannot all pass against the same free
+    space. Returns the tmp dir path; the caller removes it. Raises CacheFull.
+    """
+    os.makedirs(cache_dir, exist_ok=True)
+    with open(os.path.join(cache_dir, ADMISSION_FILE), "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            ensure_room(cache_dir, budget, min_free, disk_free=disk_free,
+                        reserve_per_job=reserve_per_job)
+            return tempfile.mkdtemp(dir=cache_dir)
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def main(argv):

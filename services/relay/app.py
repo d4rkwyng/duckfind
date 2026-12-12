@@ -84,9 +84,9 @@ def video():
             lock_file = _acquire(lock_path, blocking=True)
             try:
                 if not out_path.exists():
-                    _make_room_or_503()
+                    tmp = _admit_or_503()
                     try:
-                        _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path)
+                        _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path, tmp)
                     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
                         # The tmp dir (and any partial output) is already gone with it.
                         if _disk_free() < MIN_FREE:
@@ -122,6 +122,10 @@ def _acquire(lock_path, blocking=True):
             same = os.fstat(f.fileno()).st_ino == os.stat(lock_path).st_ino
         except FileNotFoundError:
             same = False
+        except OSError:
+            fcntl.flock(f, fcntl.LOCK_UN)
+            f.close()
+            raise
         if same:
             return f
         fcntl.flock(f, fcntl.LOCK_UN)
@@ -135,15 +139,17 @@ def _disk_free():
         return 0
 
 
-def _make_room_or_503():
+def _admit_or_503():
+    """Make room and claim a tmp dir for one transcode (see cache.admit)."""
     try:
-        cache.ensure_room(CACHE_DIR, CACHE_BUDGET, MIN_FREE, reserve_per_job=JOB_RESERVE)
+        return cache.admit(CACHE_DIR, CACHE_BUDGET, MIN_FREE, reserve_per_job=JOB_RESERVE)
     except cache.CacheFull:
         abort(503, "relay cache is full, try again later")
 
 
-def _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path):
-    with tempfile.TemporaryDirectory(dir=CACHE_DIR) as tmp:
+def _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path, tmp):
+    # `tmp` comes from cache.admit; it is removed here whatever happens, with any partial output.
+    try:
         src = Path(tmp) / "source.%(ext)s"
         subprocess.run(
             [YTDLP, "-f", "bv*[height<=480]+ba/b[height<=480]",
@@ -164,6 +170,8 @@ def _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path):
             check=True, timeout=600,
         )
         os.replace(tmp_out, out_path)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _locked_by_other(lock_path):
@@ -233,7 +241,7 @@ def queue():
         return jsonify(status="ready")
 
     try:
-        cache.ensure_room(CACHE_DIR, CACHE_BUDGET, MIN_FREE, reserve_per_job=JOB_RESERVE)
+        tmp = cache.admit(CACHE_DIR, CACHE_BUDGET, MIN_FREE, reserve_per_job=JOB_RESERVE)
     except cache.CacheFull:
         fcntl.flock(lock_file, fcntl.LOCK_UN)
         lock_file.close()
@@ -241,7 +249,7 @@ def queue():
 
     def worker():
         try:
-            _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path)
+            _fetch_and_transcode(url, width, vcodec, acodec, extra, out_path, tmp)
         except Exception:
             pass
         finally:

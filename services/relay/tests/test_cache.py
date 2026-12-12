@@ -163,3 +163,44 @@ def test_running_transcodes_raise_the_free_space_floor(tmp_path):
                           disk_free=lambda: 1500)
     cache.ensure_room(tmp_path, budget=10 ** 9, min_free=100, reserve_per_job=1000,
                       disk_free=lambda: 2100)
+
+
+def test_admit_counts_its_own_tmp_dir_before_the_next_admission(tmp_path):
+    # Copilot pass 2 finding 2: the tmp dir exists before the admission lock is released,
+    # so a second admission against the same free space sees one running job and is refused.
+    t1 = cache.admit(tmp_path, budget=10 ** 9, min_free=100, reserve_per_job=1000,
+                     disk_free=lambda: 1050)
+    assert Path(t1).is_dir() and Path(t1).name.startswith("tmp")
+    assert cache.running_jobs(tmp_path) == 1
+    with pytest.raises(cache.CacheFull):
+        cache.admit(tmp_path, budget=10 ** 9, min_free=100, reserve_per_job=1000,
+                    disk_free=lambda: 1050)
+    assert cache.running_jobs(tmp_path) == 1
+
+
+def test_admission_file_is_neither_a_video_nor_a_lock(tmp_path):
+    t = cache.admit(tmp_path, budget=10 ** 9, min_free=0, disk_free=lambda: 10 ** 9)
+    os.rmdir(t)
+    s = cache.evict(tmp_path, budget=0, now=time.time() + 40 * DAY, lock_max_age=0)
+    assert (tmp_path / cache.ADMISSION_FILE).exists() and s["videos"] == 0 and s["locks"] == 0
+
+
+def test_concurrent_admissions_are_serialised(tmp_path, monkeypatch):
+    import threading
+    order = []
+    real = cache.ensure_room
+
+    def slow(*a, **kw):
+        order.append("in")
+        time.sleep(0.2)
+        order.append("out")
+        return real(*a, **kw)
+    monkeypatch.setattr(cache, "ensure_room", slow)
+    ts = [threading.Thread(target=cache.admit, args=(tmp_path,),
+                           kwargs=dict(budget=10 ** 9, min_free=0, disk_free=lambda: 10 ** 9))
+          for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert order == ["in", "out", "in", "out"]

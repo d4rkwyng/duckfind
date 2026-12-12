@@ -30,9 +30,11 @@ def client(tmp_path, monkeypatch):
 
 
 def fake_transcode(calls):
-    def run(url, width, vcodec, acodec, extra, out_path):
+    def run(url, width, vcodec, acodec, extra, out_path, tmp):
         calls.append(out_path)
+        assert Path(tmp).is_dir() and Path(tmp).name.startswith("tmp")
         out_path.write_bytes(b"video")
+        relay.shutil.rmtree(tmp)
     return run
 
 
@@ -163,3 +165,23 @@ def test_status_probe_does_not_refresh_a_lock_file(client, tmp_path):
     r = client.get("/status", query_string={"url": URL, "profile": "h264"}, headers=H)
     assert r.get_json() == {"status": "none"}
     assert lock.stat().st_mtime == pytest.approx(t, abs=1) and lock.read_text() == "x"
+
+
+def test_acquire_releases_the_lock_when_stat_fails(tmp_path, monkeypatch):
+    # Copilot pass 2 finding 1: a non-ENOENT stat error after flock must not leave the key locked.
+    lock = tmp_path / "k.lock"
+    lock.write_text("")
+    real_stat = relay.os.stat
+
+    def stat(path, *a, **kw):
+        if Path(path) == lock:
+            raise OSError(5, "I/O error")
+        return real_stat(path, *a, **kw)
+    monkeypatch.setattr(relay.os, "stat", stat)
+    with pytest.raises(OSError):
+        relay._acquire(lock, blocking=True)
+    monkeypatch.setattr(relay.os, "stat", real_stat)
+    f = relay._acquire(lock, blocking=False)
+    assert f is not None
+    relay.fcntl.flock(f, relay.fcntl.LOCK_UN)
+    f.close()
