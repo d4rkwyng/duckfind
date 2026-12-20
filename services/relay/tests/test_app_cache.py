@@ -115,7 +115,7 @@ def test_serving_a_cached_video_touches_it(client, monkeypatch, tmp_path):
 
 
 def test_evicted_between_check_and_send_is_rebuilt_not_500(client, monkeypatch, tmp_path):
-    # Copilot finding 2: the file vanishes after exists() and before send_file opens it.
+    # The file vanishes after exists() and before send_file opens it.
     out, _lock = relay._paths_for(URL, "h264")
     out.write_bytes(b"video")
     calls = []
@@ -135,7 +135,7 @@ def test_evicted_between_check_and_send_is_rebuilt_not_500(client, monkeypatch, 
 
 
 def test_acquire_retries_when_the_lock_file_was_replaced(tmp_path, monkeypatch):
-    # Copilot finding 3: a lock on an unlinked inode must not count as holding the key.
+    # A lock on an unlinked inode must not count as holding the key.
     lock = tmp_path / "k.lock"
     lock.write_text("")
     real_flock = relay.fcntl.flock
@@ -157,7 +157,7 @@ def test_acquire_retries_when_the_lock_file_was_replaced(tmp_path, monkeypatch):
 
 
 def test_status_probe_does_not_refresh_a_lock_file(client, tmp_path):
-    # Copilot finding 4: /status must not truncate or re-date lock files.
+    # /status must not truncate or re-date lock files.
     _out, lock = relay._paths_for(URL, "h264")
     lock.write_text("x")
     t = time.time() - 9000
@@ -168,7 +168,7 @@ def test_status_probe_does_not_refresh_a_lock_file(client, tmp_path):
 
 
 def test_acquire_releases_the_lock_when_stat_fails(tmp_path, monkeypatch):
-    # Copilot pass 2 finding 1: a non-ENOENT stat error after flock must not leave the key locked.
+    # A non-ENOENT stat error after flock must not leave the key locked.
     lock = tmp_path / "k.lock"
     lock.write_text("")
     real_stat = relay.os.stat

@@ -134,8 +134,8 @@ FULL_LABELS=("Netscape 3.01 Mac" "MSIE 5.2 Mac" "MacWeb 2.0")
 
 MODERN_UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-# --- Features: name|path|marker (ERE) -- same list/markers as HK-47's
-# duckfind-feature-test.sh, minus the costly real-query variants.
+# --- Features: name|path|marker (ERE) -- same list/markers as duckfind-feature-test.sh,
+# minus the costly real-query variants.
 SEARCH_Q="telescope"
 FEATURES=(
   "homepage|/|Quack!"

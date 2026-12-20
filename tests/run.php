@@ -810,7 +810,7 @@ check('captcha pass: off -> no pass even with a token', df_captcha_pass('tstcap'
 [$GLOBALS['DF_CFG']['captcha_enabled'], $GLOBALS['DF_CFG']['captcha_token_budget']] = $capCfg;
 unset($_COOKIE['df_cap']);
 check('captcha pass: no cookie -> no pass', df_captcha_pass('tstcap', 100, $tc + 10), false);
-// site-wide ceiling on token-funded units (HK-47 review): tokens add at most
+// site-wide ceiling on token-funded units: tokens add at most
 // (captcha_ceiling_mult - 1) x cap per bucket per hour, then nobody passes
 $ceilSaved = $GLOBALS['DF_CFG']['captcha_ceiling_mult'] ?? null;
 $GLOBALS['DF_CFG']['captcha_ceiling_mult'] = 2;
@@ -2365,7 +2365,7 @@ check('map: lat/lon presence uses isset (lat 0 is real)', [substr_count((string)
 // The summary stays the LAST thing in this file: sections appended below an
 // exit() never run (2026-11-12: two test sections had been silently skipped).
 
-// news page cache key follows the source config (HK-47, 2026-11-12)
+// news page cache key follows the source config (2026-11-12)
 $nkA = df_news_page_key('1', 'color', false, 'n');
 $nkSave = $GLOBALS['DF_CFG']['news_top_max'] ?? null; $GLOBALS['DF_CFG']['news_top_max'] = 99;
 $nkB = df_news_page_key('1', 'color', false, 'n');
@@ -3459,7 +3459,7 @@ $ckB = df_feed_cache_key('https://feeds.example/b.xml');
 check('feed cache key differs for different URLs', $ckA !== $ckB, true);
 check('feed cache key contains the parse version', strpos($ckA, ':' . DF_FEED_PARSE_VER . ':') !== false, true);
 
-// --- theme in the image/favicon URL (2026-12-08, Grok g53 #1) ---------------
+// --- theme in the image/favicon URL (2026-12-08) ---------------------------
 // img.php / fav.php flatten onto the visitor's theme background but are sent
 // Cache-Control: public with no Vary (old browsers and proxies ignore Vary), so
 // the theme must be part of the URL, i.e. of the cache key. th=light|dark.

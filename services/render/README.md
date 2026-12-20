@@ -48,7 +48,7 @@ Two layers. **Both are required.**
    - A host with one public and one private address is refused.
    - **Redirects:** the route fetches each request itself with redirects off (`route.fetch(max_redirects=0)`). It checks a 3xx's `Location` before handing the 3xx back to Chromium, and Chromium's next hop then comes through the route again. Without this, Chromium follows redirects internally and the route never sees the hop; the integration test caught exactly that, a 302 to 192.168.30.100 followed unchecked.
    - **Limit:** this layer has a DNS-rebinding race, because Chromium (or Playwright's fetch) resolves again after the check. It is a first filter only.
-2. **In the kernel** (kamino nftables; HK-47 owns it). This is the guarantee. The service and its Chromium and Playwright-driver children run as the dedicated user `dfrender`, and an nftables output rule drops that user's packets to the same ranges: `meta skuid dfrender ip daddr { ... } drop`, plus IPv6. DNS to kamino's resolver is the only exception needed; Playwright talks to Chromium over a pipe, not TCP.
+2. **In the kernel** (kamino nftables). This is the guarantee. The service and its Chromium and Playwright-driver children run as the dedicated user `dfrender`, and an nftables output rule drops that user's packets to the same ranges: `meta skuid dfrender ip daddr { ... } drop`, plus IPv6. DNS to kamino's resolver is the only exception needed; Playwright talks to Chromium over a pipe, not TCP.
 
 ## No persistent browser profile
 
@@ -60,7 +60,7 @@ Two layers. **Both are required.**
 
 The service never logs a URL. Each render logs one line: the status code, a reason token, and the duration. aiohttp's access log is off. The URL does pass through Cloudflare on the way from bespin, so this path is not guaranteed log-free; duckfind's About page says so.
 
-## Install on kamino (HK-47)
+## Install on kamino
 
 kamino runs Debian 13 (trixie). The browser is Playwright's own pinned Chromium (option a), so the driver and browser versions always match.
 
@@ -104,7 +104,7 @@ stops the service at startup. This is a second layer only: the nftables
 `skuid dfrender` drop set (which must contain the same addresses) is the real
 guarantee, and a DDNS-resolved WAN address has to be kept current there.
 
-### As installed on kamino (2026-11-12, HK-47)
+### As installed on kamino (2026-11-12)
 - User/group `dfrender` (uid 997); `/opt/render` is about 951 MB with the browser.
 - Playwright 1.65.1 installed Chrome Headless Shell 158.0.8127.18 into `/opt/render/browsers`.
 - `/etc/duckfind-render.env`: `RELAY_SECRET` (the relay's), `BIND=192.168.30.102:8091`,
