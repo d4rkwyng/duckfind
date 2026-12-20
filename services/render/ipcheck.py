@@ -61,7 +61,7 @@ def _unwrap(ip):
     return ip
 
 
-# Site-specific extra blocks (added 2026-11-12, HK-47 review): addresses that
+# Site-specific extra blocks (added 2026-11-12): addresses that
 # are public but must not be reached from kamino, e.g. our own home WAN IP,
 # which would hairpin through the router to its port-forwards. Set once at
 # startup from RENDER_EXTRA_BLOCKED (comma-separated CIDRs or addresses) by

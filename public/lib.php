@@ -14,8 +14,8 @@ function df_cfg(string $key, $default = null) {
 }
 
 // No Referer from any duckfind response, cached pages included (they skip
-// page_head): every page that links out goes through here first (HK-47,
-// 2026-11-12). page_head also emits the <meta name="referrer"> equivalent.
+// page_head): every page that links out goes through here first
+// (2026-11-12). page_head also emits the <meta name="referrer"> equivalent.
 // Plus a few safe hardening headers (Homelab security sweep, 2026-11-29):
 // nosniff (dl.php/ftp.php/read.php re-send it, header() replaces, no dupes),
 // and no framing by other sites -- X-Frame-Options for older browsers, CSP
@@ -1415,7 +1415,7 @@ function df_captcha_token_id(string $t, ?int $now = null): ?string {
 // token with budget left takes one unit of it (true). A valid but spent token
 // counts 'capspent' (false: the caller shows the captcha again).
 // Hard hourly CEILING on token-funded units, per capped bucket (added
-// 2026-11-12, HK-47 review): a GD text captcha is OCR-solvable, so a swarm
+// 2026-11-12): a GD text captcha is OCR-solvable, so a swarm
 // that solves it would get captcha_token_budget units per token with no upper
 // bound -- and map tiles and reader fetches have no daily cap behind them.
 // Tokens may spend at most (captcha_ceiling_mult - 1) x the bucket's hourly

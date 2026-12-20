@@ -25,7 +25,7 @@ How the cap runs:
 
 The `test_cache.py` tests are stdlib only. `test_app_cache.py` is skipped without Flask and never runs yt-dlp or ffmpeg.
 
-## Deploy (through HK-47)
+## Deploy
 
 1. Copy `app.py`, `cache.py` and `cache-clean.sh` to `/opt/transcoder/`, and the three units to `/etc/systemd/system/`.
 2. Run `systemctl daemon-reload`, then `systemctl restart transcoder.service`, then `systemctl restart transcoder-cache-clean.timer`.

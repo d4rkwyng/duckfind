@@ -154,7 +154,7 @@ def test_shipped_cache_clean_script_evicts_an_old_mp4(tmp_path):
 
 
 def test_running_transcodes_raise_the_free_space_floor(tmp_path):
-    # Copilot finding 1: concurrent admissions must not all see the same free space.
+    # Concurrent admissions must not all see the same free space.
     for name in ("tmpa", "tmpb"):
         (tmp_path / name).mkdir()
     assert cache.running_jobs(tmp_path) == 2
@@ -166,7 +166,7 @@ def test_running_transcodes_raise_the_free_space_floor(tmp_path):
 
 
 def test_admit_counts_its_own_tmp_dir_before_the_next_admission(tmp_path):
-    # Copilot pass 2 finding 2: the tmp dir exists before the admission lock is released,
+    # The tmp dir exists before the admission lock is released,
     # so a second admission against the same free space sees one running job and is refused.
     t1 = cache.admit(tmp_path, budget=10 ** 9, min_free=100, reserve_per_job=1000,
                      disk_free=lambda: 1050)
