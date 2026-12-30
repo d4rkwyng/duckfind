@@ -2585,13 +2585,14 @@ function df_page_width_attr(): string {
 // the media query form a CSS2-era parser skips whole (it reads "only" as an
 // unknown media type), Netscape 4 skips @media blocks, and the <!-- --> keeps
 // a pre-<style> browser from printing the rule as text. Long unbroken words
-// (URLs in headlines) may break instead of widening the row.
+// (URLs in headlines) may break instead of widening the row; overflow-wrap comes
+// last because word-wrap is the same property under its old name.
 function df_fluid_head(): string {
     return "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
          . "<style type=\"text/css\"><!--\n"
          . "@media only screen and (max-width: 640px) {\n"
          . "  body > table { width: 100% !important; }\n"
-         . "  td { overflow-wrap: anywhere; word-wrap: break-word; }\n"
+         . "  td { word-wrap: break-word; overflow-wrap: anywhere; }\n"
          . "}\n"
          . "--></style>\n";
 }

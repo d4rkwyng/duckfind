@@ -3360,6 +3360,7 @@ check('news head: viewport tag and a phone-only width rule that CSS2-era and pre
     strpos($fh, '@media only screen and (max-width: 640px)') !== false, strpos($fh, 'body > table { width: 100% !important; }') !== false,
     strpos(page_head('x'), 'viewport')], [true, true, true, true, false]);
 $sh = df_search_head(); $ixSrc = (string)file_get_contents(__DIR__ . '/../public/index.php');
+check('phone head: "anywhere" is not undone by its old name after it', strpos($fh, 'word-wrap: break-word; overflow-wrap: anywhere;') !== false, true);
 check('home and results: news head plus a full-width search box, in the same form old browsers skip', [
     strpos($sh, $fh) === 0, substr_count($sh, '<style type="text/css"><!--') === 2 && substr_count($sh, '--></style>') === 2,
     substr_count($sh, '{') === substr_count($sh, '}'), strpos($sh, 'input[name=q] {') > strrpos($sh, '@media only screen and (max-width: 640px)'),
