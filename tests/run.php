@@ -3352,22 +3352,45 @@ check('river: a row without a summary is centred on its 88x66 box, a row with on
     (bool)preg_match('#<td valign="top"><a href="[^"]+">With summary</a>#', $lyH),
     (bool)preg_match('#<td valign="middle"><a href="[^"]+">No summary</a><br><font size="1" color="\#777777">Hacker&nbsp;News &middot; Nov&nbsp;14&nbsp;16:08&nbsp;UTC &middot; <a href="/hn.php\?id=4601">comments</a></font></td>#', $lyH),
     strpos($lyH, '<table border="0" cellpadding="4" cellspacing="3" width="100%">') === 0], [true, true, true]);
-// phone fit: news.php only, invisible to old browsers
-$fh = df_fluid_head();
-check('news head: viewport tag and a phone-only width rule that CSS2-era and pre-<style> browsers skip', [
-    strpos($fh, '<meta name="viewport" content="width=device-width, initial-scale=1">') !== false,
-    strpos($fh, '<style type="text/css"><!--') !== false && strpos($fh, '--></style>') !== false,
-    strpos($fh, '@media only screen and (max-width: 640px)') !== false, strpos($fh, 'body > table { width: 100% !important; }') !== false,
-    strpos(page_head('x'), 'viewport')], [true, true, true, true, false]);
-$sh = df_search_head(); $ixSrc = (string)file_get_contents(__DIR__ . '/../public/index.php');
-check('phone head: "anywhere" is not undone by its old name after it', strpos($fh, 'word-wrap: break-word; overflow-wrap: anywhere;') !== false, true);
-check('home and results: news head plus a full-width search box, in the same form old browsers skip', [
-    strpos($sh, $fh) === 0, substr_count($sh, '<style type="text/css"><!--') === 2 && substr_count($sh, '--></style>') === 2,
-    substr_count($sh, '{') === substr_count($sh, '}'), strpos($sh, 'input[name=q] {') > strrpos($sh, '@media only screen and (max-width: 640px)'),
-    strpos($sh, 'font-size: 16px') !== false, substr_count($ixSrc, 'df_search_head()'), substr_count($ixSrc, "page_head('Results: ' . \$q, true)")], [true, true, true, true, true, 3, 0]);
+// phone layout: every page for modern engines, not one byte of it for older ones
+$uaKeep = $_SERVER['HTTP_USER_AGENT'] ?? null;
+$uaNew = ['iPhone' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    'iPhone asking for the desktop site' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    'Chrome on Android' => 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+    'Firefox on Android' => 'Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0'];
+$uaOld = ['none' => '', 'Netscape 3' => 'Mozilla/3.0 (Macintosh; I; 68K)', 'Netscape 4' => 'Mozilla/4.08 [en] (Win95; I)', 'IE 3' => 'Mozilla/2.0 (compatible; MSIE 3.03; Windows 3.1)',
+    'IE 5 Mac' => 'Mozilla/4.0 (compatible; MSIE 5.17; Mac_PowerPC)', 'iCab' => 'iCab/2.9.9 (Macintosh; U; PPC)', 'Lynx' => 'Lynx/2.8.9 libwww-FM/2.14',
+    'Classilla' => 'Mozilla/5.0 (Macintosh; U; PPC Mac OS X Mach-O; en-US; rv:1.3.1) Gecko/20140615 Classilla/CFM', 'TenFourFox' => 'Mozilla/5.0 (Macintosh; PPC Mac OS X 10.4; rv:45.0) Gecko/20100101 Firefox/45.0',
+    'Safari 2' => 'Mozilla/5.0 (Macintosh; U; PPC Mac OS X; en) AppleWebKit/419.3 (KHTML, like Gecko) Safari/419.3', 'iPhone OS 3' => 'Mozilla/5.0 (iPhone; U; CPU iPhone OS 3_0 like Mac OS X; en-us) AppleWebKit/528.18 (KHTML, like Gecko) Version/4.0 Mobile/7A341 Safari/528.16'];
+$phoneFor = function (array $uas): array {
+    $o = [];
+    foreach ($uas as $n => $ua) {
+        $_SERVER['HTTP_USER_AGENT'] = $ua;
+        $o[$n] = [strpos(page_head('x'), 'viewport') !== false, df_search_head() !== '', strpos(df_phone_add('<html><head></head><body>'), 'viewport') !== false];
+    }
+    return $o;
+};
+check('phone layout: modern engines get it on every page', $phoneFor($uaNew), array_fill_keys(array_keys($uaNew), [true, true, true]));
+check('phone layout: older browsers get none of it', $phoneFor($uaOld), array_fill_keys(array_keys($uaOld), [false, false, false]));
+$_SERVER['HTTP_USER_AGENT'] = $uaOld['Netscape 3']; $phOld = page_head('x');
+$_SERVER['HTTP_USER_AGENT'] = $uaNew['iPhone asking for the desktop site']; $phNew = page_head('x');
+$fh = df_phone_css(); $sh = df_search_css();
+check('phone layout: the rest of the page is the same', [str_replace($fh, '', $phNew) === str_replace('width="472"', 'width="600"', $phOld), df_phone_add(str_replace($fh, '', $phNew)) === $phNew, df_phone_add('no head')], [true, true, 'no head']);
+if ($uaKeep === null) unset($_SERVER['HTTP_USER_AGENT']); else $_SERVER['HTTP_USER_AGENT'] = $uaKeep;
+check('phone css: written so a browser that gets it anyway skips it', [
+    strpos($fh, '<meta name="viewport" content="width=device-width, initial-scale=1">') === 0,
+    substr_count($fh . $sh, '<style type="text/css"><!--') === 2 && substr_count($fh . $sh, '--></style>') === 2,
+    substr_count($fh . $sh, '{') === substr_count($fh . $sh, '}'), substr_count($fh . $sh, '@media only screen and (max-width: ') === 3], [true, true, true, true]);
+check('phone css: "anywhere" is not undone by its old name after it', strpos($fh, 'word-wrap: break-word; overflow-wrap: anywhere;') !== false, true);
+check('phone css: 16px text boxes with a border; the clickable map keeps its real size (481 or 482 px with its border)', [
+    (bool)preg_match('/input\[type=text\], textarea \{[^}]*width: 100%;[^}]*font-size: 16px;[^}]*border: 2px solid #555555;/', $fh),
+    strpos($fh, 'a[href^="/map.php/c/"] img { max-width: none; }') !== false,
+    strpos((string)file_get_contents(__DIR__ . '/../public/map.php'), "define('MAP_W', 480);") !== false && strpos($fh, 'calc((100% - 482px) / 2)') !== false], [true, true, true]);
+$ixSrc = (string)file_get_contents(__DIR__ . '/../public/index.php');
+check('home and results: inner tables fill the row', substr_count($ixSrc, 'df_search_head()'), 3);
 $npSrc2 = (string)file_get_contents(__DIR__ . '/../public/news.php');
-check('news.php: phone head, dedupe before rendering, a section emptied by dedupe is not "unavailable"', [
-    strpos($npSrc2, "page_head(DUCKFIND_NAME . ' - news', false, '', df_fluid_head())") !== false,
+check('news.php: stored without the phone layout, dedupe before rendering, a section emptied by dedupe is not "unavailable"', [
+    strpos($npSrc2, "str_replace(df_phone_head(), '', page_head(DUCKFIND_NAME . ' - news'))") !== false,
     strpos($npSrc2, '$dd  = df_news_dedupe($top, $bySection);') !== false && strpos($npSrc2, "echo df_news_top_html(\$dd['top']);") !== false,
     strpos($npSrc2, '(all of it is in the stories above)') !== false], [true, true, true]);
 check('news render version bumped for the layout pass', DF_NEWS_RENDER_VER >= 7, true);

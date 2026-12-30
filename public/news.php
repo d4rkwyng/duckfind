@@ -30,7 +30,8 @@ $ckey  = df_news_page_key($vImg, $vMode, df_dark(), $vText, df_page_width());
 // with no copy at all, it renders synchronously as it always did.
 $render = function () use ($SECTIONS): array {
     ob_start();
-    echo page_head(DUCKFIND_NAME . ' - news', false, '', df_fluid_head());   // fits a phone (lib.php)
+    // stored without the phone layout; df_swr_page adds it for modern browsers
+    echo str_replace(df_phone_head(), '', page_head(DUCKFIND_NAME . ' - news'));
     echo '<form action="/" method="get">' . df_brand_link() . '&nbsp;&nbsp;'
        . '<input type="text" name="q" size="28">&nbsp;<input type="submit" value="Quack!"></form>';
 
