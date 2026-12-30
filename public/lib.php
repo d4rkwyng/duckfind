@@ -2588,8 +2588,10 @@ function df_modern_engine(): bool {
 }
 // The phone layout, on every page. A phone lays a page without a viewport tag
 // out ~980px wide and shrinks it to unreadable; with one, the fixed 600px column
-// ran off a 390px screen. So: the viewport tag, plus rules for narrow screens:
-//  - the page table is as wide as the screen, whatever is inside it; long words
+// ran off a 390px screen. So: the viewport tag, plus rules for narrow screens
+// and for touch screens of any width (a folding phone is ~670px wide, a tablet
+// more; iOS draws the same pale text box there):
+//  - the page table is as wide as the screen, up to 720px, whatever is inside it; long words
 //    (URLs) break. overflow-wrap comes last: word-wrap is its old name;
 //  - text boxes take the whole row, with a border you can see (iOS draws a very
 //    pale one) and 16px text (below that Safari zooms in when you tap one);
@@ -2601,21 +2603,22 @@ function df_modern_engine(): bool {
 // Written so that a browser that gets it anyway skips it: "only screen and
 // (...)" is a media query a CSS2-era parser skips whole, Netscape 4 skips @media
 // blocks, and <!-- --> keeps a pre-<style> browser from printing the rules.
+const DF_PHONE_MEDIA = 'only screen and (max-width: 640px), only screen and (pointer: coarse)';
 function df_phone_css(): string {
     return "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
          . "<style type=\"text/css\"><!--\n"
-         . "@media only screen and (max-width: 640px) {\n"
+         . "@media " . DF_PHONE_MEDIA . " {\n"
          . "  html { -webkit-text-size-adjust: 100%; }\n"
-         . "  body > table { width: 100% !important; table-layout: fixed; }\n"
+         . "  body > table { width: 100% !important; max-width: 720px; table-layout: fixed; }\n"
          . "  td { word-wrap: break-word; overflow-wrap: anywhere; }\n"
          . "  input[type=text], textarea { display: block; -webkit-box-sizing: border-box; box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 12px; font-size: 16px; color: #000000; background: #FFFFFF; border: 2px solid #555555; border-radius: 8px; -webkit-appearance: none; }\n"
          . "  input[size=\"2\"] { display: inline-block; width: 64px; }\n"
+         . "  form[action=\"/guestbook.php\"] { clear: both; }\n"
          . "  input[type=submit] { padding: 10px 28px; font-size: 16px; }\n"
          . "  select { font-size: 16px; }\n"
          . "  font[size=\"2\"] { font-size: 16px; line-height: 1.4; }\n"
          . "  font[size=\"1\"] { font-size: 14px; line-height: 1.8; }\n"
          . "  img { max-width: 100%; height: auto; }\n"
-         . "  img[src^=\"/duck-\"][align] { width: 110px; }\n"
          . "  table table { max-width: 100%; }\n"
          . "  table table[border=\"1\"] { display: block; overflow-x: auto; border-width: 0; }\n"
          . "  table table[border=\"1\"] td, table table[border=\"1\"] th { overflow-wrap: break-word; }\n"
@@ -2624,6 +2627,7 @@ function df_phone_css(): string {
          . "  a[href^=\"/map.php/c/\"] img { max-width: none; }\n"
          . "}\n"
          . "@media only screen and (max-width: 500px) {\n"
+         . "  img[src^=\"/duck-\"][align] { width: 110px; }\n"
          . "  a[href^=\"/map.php/c/\"] img { margin-left: calc((100% - 482px) / 2); }\n"
          . "}\n"
          . "--></style>\n";
@@ -2631,7 +2635,7 @@ function df_phone_css(): string {
 // Extra for the home page and the search results: their inner tables fill the row.
 function df_search_css(): string {
     return "<style type=\"text/css\"><!--\n"
-         . "@media only screen and (max-width: 640px) {\n"
+         . "@media " . DF_PHONE_MEDIA . " {\n"
          . "  body > table table { width: 100% !important; }\n"
          . "}\n"
          . "--></style>\n";

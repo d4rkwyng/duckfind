@@ -3380,7 +3380,8 @@ if ($uaKeep === null) unset($_SERVER['HTTP_USER_AGENT']); else $_SERVER['HTTP_US
 check('phone css: written so a browser that gets it anyway skips it', [
     strpos($fh, '<meta name="viewport" content="width=device-width, initial-scale=1">') === 0,
     substr_count($fh . $sh, '<style type="text/css"><!--') === 2 && substr_count($fh . $sh, '--></style>') === 2,
-    substr_count($fh . $sh, '{') === substr_count($fh . $sh, '}'), substr_count($fh . $sh, '@media only screen and (max-width: ') === 3], [true, true, true, true]);
+    substr_count($fh . $sh, '{') === substr_count($fh . $sh, '}'), substr_count($fh . $sh, '@media only screen and (max-width: ') === 3,
+    substr_count($fh . $sh, ', only screen and (pointer: coarse) {') === 2], [true, true, true, true, true]);
 check('phone css: "anywhere" is not undone by its old name after it', strpos($fh, 'word-wrap: break-word; overflow-wrap: anywhere;') !== false, true);
 check('phone css: 16px text boxes with a border; the clickable map keeps its real size (481 or 482 px with its border)', [
     (bool)preg_match('/input\[type=text\], textarea \{[^}]*width: 100%;[^}]*font-size: 16px;[^}]*border: 2px solid #555555;/', $fh),
