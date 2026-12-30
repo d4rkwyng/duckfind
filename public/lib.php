@@ -2595,6 +2595,21 @@ function df_fluid_head(): string {
          . "}\n"
          . "--></style>\n";
 }
+// The same for the home page and the search results: on a phone the search box
+// takes the whole row, with a border you can see (iOS draws a very pale one)
+// and 16px text (below that Safari zooms the page when you tap the box), and
+// the small links get room for a finger. Old browsers skip all of it.
+function df_search_head(): string {
+    return df_fluid_head()
+         . "<style type=\"text/css\"><!--\n"
+         . "@media only screen and (max-width: 640px) {\n"
+         . "  body > table table { width: 100% !important; }\n"
+         . "  input[name=q] { display: block; box-sizing: border-box; width: 100%; margin: 0 0 12px; padding: 12px; font-size: 16px; border: 2px solid #777777; border-radius: 8px; }\n"
+         . "  input[type=submit] { padding: 10px 28px; font-size: 16px; }\n"
+         . "  font[size=\"1\"] { font-size: 14px; line-height: 2; }\n"
+         . "}\n"
+         . "--></style>\n";
+}
 function page_head(string $title, bool $noindex = false, string $desc = '', string $headExtra = ''): string {
     // No Referer to the sites duckfind links to: a results page's URL carries the
     // search terms, and [direct] links would hand them (with the visitor's IP)
