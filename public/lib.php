@@ -2577,40 +2577,77 @@ function df_page_width(): string {
 function df_page_width_attr(): string {
     return ['wide' => '600', 'narrow' => '472', 'hand' => '100%'][df_page_width()];
 }
-// page_head $headExtra for a page that should fit a phone (news.php, 2026-11-14).
-// A phone lays a page without a viewport tag out ~980px wide and shrinks it to
-// unreadable; with one, the fixed 600px column ran off a 390px screen. So: the
-// viewport tag, plus a rule that lets the page table shrink to the screen on
-// narrow screens only. Old browsers ignore both: "only screen and (...)" is
-// the media query form a CSS2-era parser skips whole (it reads "only" as an
-// unknown media type), Netscape 4 skips @media blocks, and the <!-- --> keeps
-// a pre-<style> browser from printing the rule as text. Long unbroken words
-// (URLs in headlines) may break instead of widening the row; overflow-wrap comes
-// last because word-wrap is the same property under its old name.
-function df_fluid_head(): string {
+// Does this browser get the phone layout? Only engines from about 2011 on. An
+// older browser gets the page without a single extra byte, so nothing about the
+// phone layout can disturb it. Not limited to phones: a
+// modern browser may call itself a desktop one ("request desktop site").
+function df_modern_engine(): bool {
+    $ua = df_str($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if (preg_match('~AppleWebKit/(\d+)~', $ua, $m)) return (int)$m[1] >= 534;
+    return preg_match('~Firefox/(\d+)~', $ua, $m) === 1 && (int)$m[1] >= 60;
+}
+// The phone layout, on every page. A phone lays a page without a viewport tag
+// out ~980px wide and shrinks it to unreadable; with one, the fixed 600px column
+// ran off a 390px screen. So: the viewport tag, plus rules for narrow screens
+// and for touch screens of any width (a folding phone is ~670px wide, a tablet
+// more; iOS draws the same pale text box there):
+//  - the page table is as wide as the screen, up to 720px, whatever is inside it; long words
+//    (URLs) break. overflow-wrap comes last: word-wrap is its old name;
+//  - text boxes take the whole row, with a border you can see (iOS draws a very
+//    pale one) and 16px text (below that Safari zooms in when you tap one);
+//  - buttons and the small links get room for a finger;
+//  - pictures shrink to fit, the page's own ducks more so; wide tables and
+//    preformatted text scroll sideways inside the page;
+//  - the map keeps its real size and is cropped evenly left and right: its
+//    clicks are pixel positions (ismap), so it must never be scaled.
+// Written so that a browser that gets it anyway skips it: "only screen and
+// (...)" is a media query a CSS2-era parser skips whole, Netscape 4 skips @media
+// blocks, and <!-- --> keeps a pre-<style> browser from printing the rules.
+const DF_PHONE_MEDIA = 'only screen and (max-width: 640px), only screen and (pointer: coarse)';
+function df_phone_css(): string {
     return "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
          . "<style type=\"text/css\"><!--\n"
-         . "@media only screen and (max-width: 640px) {\n"
-         . "  body > table { width: 100% !important; }\n"
+         . "@media " . DF_PHONE_MEDIA . " {\n"
+         . "  html { -webkit-text-size-adjust: 100%; }\n"
+         . "  body > table { width: 100% !important; max-width: 720px; table-layout: fixed; }\n"
          . "  td { word-wrap: break-word; overflow-wrap: anywhere; }\n"
-         . "}\n"
-         . "--></style>\n";
-}
-// The same for the home page and the search results: on a phone the search box
-// takes the whole row, with a border you can see (iOS draws a very pale one)
-// and 16px text (below that Safari zooms the page when you tap the box), and
-// the small links get room for a finger. Old browsers skip all of it.
-function df_search_head(): string {
-    return df_fluid_head()
-         . "<style type=\"text/css\"><!--\n"
-         . "@media only screen and (max-width: 640px) {\n"
-         . "  body > table table { width: 100% !important; }\n"
-         . "  input[name=q] { display: block; box-sizing: border-box; width: 100%; margin: 0 0 12px; padding: 12px; font-size: 16px; border: 2px solid #777777; border-radius: 8px; }\n"
+         . "  input[type=text], textarea { display: block; -webkit-box-sizing: border-box; box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 12px; font-size: 16px; color: #000000; background: #FFFFFF; border: 2px solid #555555; border-radius: 8px; -webkit-appearance: none; }\n"
+         . "  input[size=\"2\"] { display: inline-block; width: 64px; }\n"
+         . "  form[action=\"/guestbook.php\"] { clear: both; }\n"
          . "  input[type=submit] { padding: 10px 28px; font-size: 16px; }\n"
-         . "  font[size=\"1\"] { font-size: 14px; line-height: 2; }\n"
+         . "  select { font-size: 16px; }\n"
+         . "  font[size=\"2\"] { font-size: 16px; line-height: 1.4; }\n"
+         . "  font[size=\"1\"] { font-size: 14px; line-height: 1.8; }\n"
+         . "  img { max-width: 100%; height: auto; }\n"
+         . "  table table { max-width: 100%; }\n"
+         . "  table table[border=\"1\"] { display: block; overflow-x: auto; border-width: 0; }\n"
+         . "  table table[border=\"1\"] td, table table[border=\"1\"] th { overflow-wrap: break-word; }\n"
+         . "  pre { overflow-x: auto; }\n"
+         . "  a[href^=\"/map.php/c/\"] { display: block; overflow: hidden; }\n"
+         . "  a[href^=\"/map.php/c/\"] img { max-width: none; }\n"
+         . "}\n"
+         . "@media only screen and (max-width: 500px) {\n"
+         . "  img[src^=\"/duck-\"][align] { width: 110px; }\n"
+         . "  a[href^=\"/map.php/c/\"] img { margin-left: calc((100% - 482px) / 2); }\n"
          . "}\n"
          . "--></style>\n";
 }
+// Extra for the home page and the search results: their inner tables fill the row.
+function df_search_css(): string {
+    return "<style type=\"text/css\"><!--\n"
+         . "@media " . DF_PHONE_MEDIA . " {\n"
+         . "  body > table table { width: 100% !important; }\n"
+         . "}\n"
+         . "--></style>\n";
+}
+// A whole page kept in the cache is shared by old and new browsers, so it is
+// stored without the phone layout (news.php) and this adds it while serving.
+function df_phone_add(string $html): string {
+    $p = df_modern_engine() ? strpos($html, '</head>') : false;
+    return $p === false ? $html : substr_replace($html, df_phone_css(), $p, 0);
+}
+function df_phone_head(): string  { return df_modern_engine() ? df_phone_css() : ''; }
+function df_search_head(): string { return df_modern_engine() ? df_search_css() : ''; }
 function page_head(string $title, bool $noindex = false, string $desc = '', string $headExtra = ''): string {
     // No Referer to the sites duckfind links to: a results page's URL carries the
     // search terms, and [direct] links would hand them (with the visitor's IP)
@@ -2636,7 +2673,7 @@ function page_head(string $title, bool $noindex = false, string $desc = '', stri
          . "<meta name=\"referrer\" content=\"no-referrer\">\n"
          . "<link rel=\"shortcut icon\" href=\"/favicon.gif?v=4\" type=\"image/gif\">\n"
          . "<link rel=\"search\" type=\"application/opensearchdescription+xml\" title=\"" . e(DUCKFIND_NAME) . "\" href=\"/opensearch.php\">\n"
-         . $seo . $robots . $headExtra
+         . $seo . $robots . df_phone_head() . $headExtra
          // theme comes from the cookie; on vintage browsers dark mode is just the
          // classic <body> colour attributes (HTML 3.2, works everywhere)
          . "</head><body " . df_body_colors() . ">\n"
@@ -3254,7 +3291,7 @@ function df_tile_lines(string $label, int $max): array {
 // news rendering changes, or a deploy keeps serving the old page for up to an
 // hour (f739e45's Top stories layout was hidden that way, 2026-11-12). One
 // helper so news.php and the operator's cache-clear script can't disagree.
-const DF_NEWS_RENDER_VER = 9;   // 9: th= theme in image URLs; 8: a dropped duplicate's HN comments link moves to the kept item; 7: layout pass (meta line, dedupe, quiet tile, phone width); 6: tile for every image-less row; 5: Lynx div; 4: 88x66 thumbnails
+const DF_NEWS_RENDER_VER = 10;   // 10: stored without the phone layout; 9: th= theme in image URLs; 8: a dropped duplicate's HN comments link moves to the kept item; 7: layout pass (meta line, dedupe, quiet tile, phone width); 6: tile for every image-less row; 5: Lynx div; 4: 88x66 thumbnails
 function df_news_page_key(string $img, string $mode, bool $dark, string $text, string $width = 'wide'): string {
     $cfg = substr(sha1(serialize([df_cfg('news_sections', null), df_cfg('news_favicons', null),
                                   df_cfg('news_section_counts', null), df_cfg('news_top_max', null),
@@ -3291,7 +3328,7 @@ function df_swr_page(string $key, callable $render, int $fresh = 3600, int $stal
     if ($age !== null && $age < $stale && ($age < $fresh || $detach !== null)) {
         $c = @file_get_contents($f);
         if ($c !== false && $c !== '') {
-            echo $c;
+            echo df_phone_add($c);
             if ($age < $fresh) return 'fresh';
             $lock = df_slot_try(df_swr_lock_prefix($key), 1);
             if ($lock === null) return 'locked';               // another request is rebuilding
@@ -3309,7 +3346,7 @@ function df_swr_page(string $key, callable $render, int $fresh = 3600, int $stal
     }
     [$html, $healthy] = $render();
     if ($healthy) df_cache_put($key, $html);   // only cache a clean, complete render
-    echo $html;
+    echo df_phone_add($html);
     return 'sync';
 }
 // The largest 4:3 rectangle centred in a $sw x $sh image: [x, y, w, h]
