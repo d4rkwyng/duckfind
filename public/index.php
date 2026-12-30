@@ -104,7 +104,8 @@ if ($q === '') {
     echo page_head(DUCKFIND_NAME . ' - browse the modern web on vintage computers', false,
         DUCKFIND_NAME . ' serves the modern, JavaScript-heavy web as clean HTML for old '
         . 'browsers: search, read articles, maps, news, PDFs and more on a System 7 Mac, '
-        . 'Windows 3.1, or any vintage machine. A self-hosted, privacy-first FrogFind-style proxy.');
+        . 'Windows 3.1, or any vintage machine. A self-hosted, privacy-first FrogFind-style proxy.',
+        df_search_head());   // fits a phone (lib.php)
     echo '<center>' . "\n";
     echo '<table width="' . (df_page_width() === 'wide' ? '460' : '100%') . '" border="0" cellpadding="0" cellspacing="0"><tr><td align="center">' . "\n";
 
@@ -203,7 +204,7 @@ if ($ddgOn && $kind !== 'ok' && ($hcached || df_ddg_backoff_remaining('html') ==
     }
     $res = http_get_cached($ddg, 600);           // 10-min search cache
     if ($res === null) {                         // network failure, not a DDG answer
-        echo page_head('Results: ' . $q, true)
+        echo page_head('Results: ' . $q, true, '', df_search_head())
            . '<p><b>Search is temporarily unavailable.</b> Please try again in a moment.</p>'
            . page_foot();
         exit;
@@ -270,7 +271,7 @@ if (!$viaBrave && $res === null && !$liteTried) {
     df_search_unavailable_block($waits ? min($waits) : 60);
 }
 
-echo page_head('Results: ' . $q, true);
+echo page_head('Results: ' . $q, true, '', df_search_head());
 echo '<form action="/" method="get">' . df_brand_link() . '&nbsp;&nbsp;'
    . '<input type="text" name="q" size="30" value="' . e($q) . '">&nbsp;'
    . '<input type="submit" value="Quack!"></form><hr>';
