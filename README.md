@@ -209,6 +209,9 @@ emits minimal HTML the old browser can render.
 - Search via the **[Brave Search API](https://brave.com/search/api/)** and **[DuckDuckGo](https://duckduckgo.com)**.
 - Wayback reader via the **[Internet Archive](https://archive.org)**.
 
+DuckFind is built with a combination of AI models, under d4rkwyng's direction,
+with review and tests before release.
+
 ## License
 
 [MIT](LICENSE)
